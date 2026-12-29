@@ -1,0 +1,13 @@
+name: "pfSense-pkg-adfm-example"
+version: "1.0.0"
+origin: "sysutils/pfSense-pkg-adfm-example"
+comment: "ADFM starter module template for pfSense"
+desc: "Skeleton package for building safe, additive, reversible pfSense modules following ADFM standards."
+maintainer: "engineering@adfm.local"
+www: "https://github.com/gerichkoeke/adfm-pfsense-apps"
+abi: "FreeBSD:14:amd64"
+arch: "freebsd:14:x86:64"
+prefix: "/usr/local"
+categories: ["sysutils", "net"]
+licenses: ["BSD2CLAUSE"]
+deps: {}

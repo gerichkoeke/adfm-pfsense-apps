@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!DOCTYPE packagegui SYSTEM "../schema/packages.dtd">
+<packagegui>
+    <copyright>
+        <![CDATA[
+        BSD-2-Clause License - ADFM Engineering
+        ]]>
+    </copyright>
+    <name>adfm_example</name>
+    <version>1.0.0</version>
+    <title>ADFM: Example Module</title>
+    <include_file>/usr/local/pkg/adfm_example.inc</include_file>
+    <menu>
+        <name>ADFM Example</name>
+        <tooltiptext>Módulo base de exemplo ADFM</tooltiptext>
+        <section>Services</section>
+        <url>/adfm_example.php</url>
+    </menu>
+</packagegui>

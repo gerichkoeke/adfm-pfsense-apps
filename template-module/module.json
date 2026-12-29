@@ -1,0 +1,25 @@
+{
+    "name": "adfm-example",
+    "package_name": "pfSense-pkg-adfm-example",
+    "version": "1.0.0",
+    "description": "Módulo base de referência para desenvolvimento de extensões ADFM para pfSense.",
+    "author": "ADFM Engineering",
+    "license": "BSD-2-Clause",
+    "target_pfsense": {
+        "ce": ["2.7.2", "2.8.x", "2.9.x"],
+        "plus": ["24.03", "24.11", "25.x"],
+        "freebsd": ["14", "15", "16"],
+        "php": ["8.2", "8.3"]
+    },
+    "menu": {
+        "name": "ADFM Example",
+        "section": "Services",
+        "url": "/adfm_example.php",
+        "tooltiptext": "Módulo de exemplo ADFM"
+    },
+    "files": [
+        "usr/local/pkg/adfm_example.inc",
+        "usr/local/pkg/adfm_example.xml",
+        "usr/local/www/adfm_example.php"
+    ]
+}

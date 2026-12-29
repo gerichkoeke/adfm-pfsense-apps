@@ -1,0 +1,13 @@
+name: "pfSense-pkg-adfm-theme-nextgen"
+version: "1.0.0"
+origin: "www/pfSense-pkg-adfm-theme-nextgen"
+comment: "ADFM NextGen visual themes (Dark & Light) for pfSense"
+desc: "Sophos/Fortinet-inspired responsive Dark and Light CSS themes using pfSense native theme auto-discovery without modifying core files."
+maintainer: "engineering@adfm.local"
+www: "https://github.com/gerichkoeke/adfm-pfsense-apps"
+abi: "FreeBSD:14:amd64"
+arch: "freebsd:14:x86:64"
+prefix: "/usr/local"
+categories: ["www", "sysutils"]
+licenses: ["BSD2CLAUSE"]
+deps: {}

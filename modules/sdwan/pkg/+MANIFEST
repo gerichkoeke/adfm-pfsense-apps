@@ -1,0 +1,13 @@
+name: "pfSense-pkg-adfm-sdwan"
+version: "1.0.0"
+origin: "net/pfSense-pkg-adfm-sdwan"
+comment: "ADFM SD-WAN management module for pfSense"
+desc: "Additive multi-WAN quality monitoring (latency, jitter, packet loss), SLA profiles, failover/load-balance Gateway Groups, and explicit-confirmation PBR rules using native pfSense tools."
+maintainer: "engineering@adfm.local"
+www: "https://github.com/gerichkoeke/adfm-pfsense-apps"
+abi: "FreeBSD:14:amd64"
+arch: "freebsd:14:x86:64"
+prefix: "/usr/local"
+categories: ["net", "sysutils"]
+licenses: ["BSD2CLAUSE"]
+deps: {}

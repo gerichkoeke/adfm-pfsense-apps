@@ -1,0 +1,27 @@
+{
+    "name": "adfm-theme-nextgen",
+    "package_name": "pfSense-pkg-adfm-theme-nextgen",
+    "version": "1.0.0",
+    "description": "Temas visuais Dark e Light inspirados em Sophos e Fortinet, 100% compatíveis com o sistema nativo de temas do pfSense.",
+    "author": "ADFM Engineering",
+    "license": "BSD-2-Clause",
+    "target_pfsense": {
+        "ce": ["2.7.2", "2.8.x", "2.9.x"],
+        "plus": ["24.03", "24.11", "25.x"],
+        "freebsd": ["14", "15", "16"],
+        "php": ["8.2", "8.3"]
+    },
+    "menu": {
+        "name": "ADFM NextGen Theme",
+        "section": "System",
+        "url": "/adfm_theme_settings.php",
+        "tooltiptext": "Ativar ou restaurar os temas visuais ADFM NextGen (Dark / Light)"
+    },
+    "files": [
+        "usr/local/www/css/ADFM-NextGen-Dark.css",
+        "usr/local/www/css/ADFM-NextGen-Light.css",
+        "usr/local/pkg/adfm_theme.inc",
+        "usr/local/pkg/adfm_theme.xml",
+        "usr/local/www/adfm_theme_settings.php"
+    ]
+}
