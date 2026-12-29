@@ -1,5 +1,5 @@
 SHELL := /bin/sh
-VERSION ?= 1.0.0
+VERSION ?= 1.0.1
 PUBLISH_DIR ?= /var/www/admixcentral/public/pfsense-repo
 DIST_DIR := dist
 

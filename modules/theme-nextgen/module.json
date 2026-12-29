@@ -1,7 +1,7 @@
 {
     "name": "adfm-theme-nextgen",
     "package_name": "pfSense-pkg-adfm-theme-nextgen",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Temas visuais Dark e Light inspirados em Sophos e Fortinet, 100% compatíveis com o sistema nativo de temas do pfSense.",
     "author": "ADFM Engineering",
     "license": "BSD-2-Clause",

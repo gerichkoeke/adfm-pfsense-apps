@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes deste repositório são documentadas neste arquivo, seguindo [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-29
+
+### Corrigido e Aprimorado (Temas NextGen Dark / Light no pfSense 2.9.2)
+- `ADFM-NextGen-Dark.css` agora importa `@import url("/css/pfSense-dark.css");` em vez de `pfSense.css`, eliminando fundos claros residuais e textos pretos invisíveis nos gráficos D3/NVD3 (`Traffic Graphs` WAN/LAN/IPsec).
+- Cabeçalho `.header` unificado como card único com borda lateral cyan/blue (`breadcrumb` transparente), eliminando a faixa clara `#E0E0E0` abaixo de `Status / Dashboard`.
+- Abas internas `.nav-tabs` (ex.: IPsec `Overview | Tunnels | Mobile`) estilizadas sem fundo branco nem borda vermelha `#B71C1C`.
+- Ícones de contexto (`+` / `?`) e controles dos cabeçalhos de widgets (`.widget-heading-icon`) refinados e discretos.
+- Barra superior `#topmenu` unificada com borda inferior fina de destaque (`2px`) e container amplo em desktop (`width: 96%; max-width: 1680px`).
+
 ## [1.0.0] - 2026-12-29
 
 ### Adicionado

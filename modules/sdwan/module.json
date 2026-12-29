@@ -1,7 +1,7 @@
 {
     "name": "adfm-sdwan",
     "package_name": "pfSense-pkg-adfm-sdwan",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Gestão avançada de SD-WAN para pfSense integrando dpinger, Gateways, Gateway Groups e PBR com confirmação explícita.",
     "author": "ADFM Engineering",
     "license": "BSD-2-Clause",

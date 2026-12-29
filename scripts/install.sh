@@ -13,7 +13,7 @@
 
 set -eu
 
-VERSION="1.0.0"
+VERSION="1.0.1"
 MODULE="all"
 REPO_URL="https://github.com/gerichkoeke/adfm-pfsense-apps/releases/latest/download"
 ACTIVATE_THEME="none"
