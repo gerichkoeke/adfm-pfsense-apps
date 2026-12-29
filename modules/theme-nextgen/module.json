@@ -1,8 +1,8 @@
 {
     "name": "adfm-theme-nextgen",
     "package_name": "pfSense-pkg-adfm-theme-nextgen",
-    "version": "1.0.2",
-    "description": "Temas visuais Dark e Light inspirados em Sophos e Fortinet, 100% compatíveis com o sistema nativo de temas do pfSense.",
+    "version": "1.1.0",
+    "description": "Temas visuais FortiOS 7.4 (Light e Dark) e widgets modulares separados para pfSense (System Information compacto, CPU, Memory e Bandwidth por interface).",
     "author": "ADFM Engineering",
     "license": "BSD-2-Clause",
     "target_pfsense": {
@@ -15,13 +15,22 @@
         "name": "ADFM NextGen Theme",
         "section": "System",
         "url": "/adfm_theme_settings.php",
-        "tooltiptext": "Ativar ou restaurar os temas visuais ADFM NextGen (Dark / Light)"
+        "tooltiptext": "Ativar temas ADFM NextGen e configurar Dashboard estilo FortiOS"
     },
     "files": [
         "usr/local/www/css/ADFM-NextGen-Dark.css",
         "usr/local/www/css/ADFM-NextGen-Light.css",
         "usr/local/pkg/adfm_theme.inc",
         "usr/local/pkg/adfm_theme.xml",
-        "usr/local/www/adfm_theme_settings.php"
+        "usr/local/www/adfm_theme_settings.php",
+        "usr/local/www/adfm_dashboard_api.php",
+        "usr/local/www/widgets/include/adfm_sysinfo.inc",
+        "usr/local/www/widgets/include/adfm_cpu.inc",
+        "usr/local/www/widgets/include/adfm_memory.inc",
+        "usr/local/www/widgets/include/adfm_bandwidth.inc",
+        "usr/local/www/widgets/widgets/adfm_sysinfo.widget.php",
+        "usr/local/www/widgets/widgets/adfm_cpu.widget.php",
+        "usr/local/www/widgets/widgets/adfm_memory.widget.php",
+        "usr/local/www/widgets/widgets/adfm_bandwidth.widget.php"
     ]
 }

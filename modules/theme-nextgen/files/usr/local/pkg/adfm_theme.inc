@@ -3,11 +3,11 @@
  * adfm_theme.inc
  *
  * Funções de gestão e reversão segura dos temas visuais ADFM NextGen
- * (Dark & Light) compatíveis com o sistema nativo de temas do pfSense.
+ * (Dark & Light) e do preset de Dashboard estilo FortiOS 7.4.
  */
 
 if (!defined('ADFM_THEME_VERSION')) {
-    define('ADFM_THEME_VERSION', '1.0.2');
+    define('ADFM_THEME_VERSION', '1.1.0');
 }
 
 if (!defined('ADFM_THEME_CONFIG_PATH')) {
@@ -61,21 +61,21 @@ if (!function_exists('adfm_cfg_set')) {
 function adfm_theme_available_themes(): array
 {
     return [
-        'ADFM-NextGen-Dark.css' => [
-            'file' => 'ADFM-NextGen-Dark.css',
-            'label' => 'ADFM NextGen Dark',
-            'description' => 'Console escuro inspirado em Sophos/Fortinet, com alto contraste e acentos ciano/esmeralda.',
-            'swatch_bg' => '#111318',
-            'swatch_card' => '#1a1d26',
-            'swatch_accent' => '#06b6d4',
-        ],
         'ADFM-NextGen-Light.css' => [
             'file' => 'ADFM-NextGen-Light.css',
-            'label' => 'ADFM NextGen Light',
-            'description' => 'Interface clara limpa com barra superior navy sólida e bordas suaves para uso diurno.',
-            'swatch_bg' => '#f3f5f9',
+            'label' => 'ADFM NextGen Light (FortiOS 7.4)',
+            'description' => 'Sidebar fixa cinza-carvão à esquerda, topo fino e cards planos brancos iguais ao FortiGate 7.4.',
+            'swatch_bg' => '#f3f4f6',
             'swatch_card' => '#ffffff',
-            'swatch_accent' => '#182235',
+            'swatch_accent' => '#2f3338',
+        ],
+        'ADFM-NextGen-Dark.css' => [
+            'file' => 'ADFM-NextGen-Dark.css',
+            'label' => 'ADFM NextGen Dark (FortiOS 7.4)',
+            'description' => 'Variante escura com o mesmo layout FortiOS 7.4 (sidebar fixa, topo fino e gráficos SVG nítidos).',
+            'swatch_bg' => '#12151a',
+            'swatch_card' => '#1a1e25',
+            'swatch_accent' => '#2b82d4',
         ],
     ];
 }
@@ -125,6 +125,185 @@ function adfm_theme_restore_original(): array
     return ['ok' => true, 'restored' => $original];
 }
 
+function adfm_theme_list_interfaces(): array
+{
+    $ifdescrs = function_exists('get_configured_interface_with_descr') ? get_configured_interface_with_descr() : [];
+    if (!is_array($ifdescrs)) {
+        $ifdescrs = [];
+    }
+    if (function_exists('ipsec_enabled') && ipsec_enabled()) {
+        $ifdescrs['enc0'] = 'IPsec';
+    }
+    return $ifdescrs;
+}
+
+function adfm_theme_has_saved_dashboard(): bool
+{
+    $prev = adfm_cfg_get(ADFM_THEME_CONFIG_PATH . '/previous_dashboard', null);
+    return is_array($prev) && array_key_exists('sequence', $prev);
+}
+
+/*
+ * Aplica preset de Dashboard estilo FortiOS 7.4 com cards separados:
+ * System Information compacto, CPU, Memory, SD-WAN (opcional) e 1 card Bandwidth
+ * por interface selecionada. Preserva o layout anterior para rollback em 1 clique.
+ */
+function adfm_theme_apply_dashboard_preset(array $options = []): array
+{
+    $columns = isset($options['columns']) ? (int)$options['columns'] : 3;
+    $columns = max(2, min(4, $columns));
+
+    $includeSysinfo = array_key_exists('include_sysinfo', $options) ? (bool)$options['include_sysinfo'] : true;
+    $includeCpu = array_key_exists('include_cpu', $options) ? (bool)$options['include_cpu'] : true;
+    $includeMemory = array_key_exists('include_memory', $options) ? (bool)$options['include_memory'] : true;
+    $includeSdwan = array_key_exists('include_sdwan', $options) ? (bool)$options['include_sdwan'] : false;
+
+    $availableIfs = adfm_theme_list_interfaces();
+    $selectedIfs = [];
+    if (isset($options['bandwidth_interfaces']) && is_array($options['bandwidth_interfaces'])) {
+        foreach ($options['bandwidth_interfaces'] as $ifKey) {
+            $cleanKey = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$ifKey);
+            if ($cleanKey === '') {
+                continue;
+            }
+            if (empty($availableIfs) || isset($availableIfs[$cleanKey])) {
+                $selectedIfs[] = $cleanKey;
+            }
+        }
+        $selectedIfs = array_values(array_unique($selectedIfs));
+    }
+
+    // Salva snapshot do Dashboard anterior apenas uma vez (preserva o original real)
+    if (!adfm_theme_has_saved_dashboard()) {
+        $prevSequence = (string)adfm_cfg_get('widgets/sequence', '');
+        $prevColumns = (int)adfm_cfg_get('system/webgui/dashboardcolumns', 2);
+        adfm_cfg_set(ADFM_THEME_CONFIG_PATH . '/previous_dashboard', [
+            'sequence' => $prevSequence,
+            'dashboardcolumns' => $prevColumns > 0 ? $prevColumns : 2,
+        ]);
+    }
+
+    $entries = [];
+    if ($includeSysinfo) {
+        $entries[] = 'adfm_sysinfo:col1:open:0';
+    }
+    if ($includeCpu) {
+        $col = $columns >= 2 ? 'col2' : 'col1';
+        $entries[] = "adfm_cpu:{$col}:open:0";
+    }
+    if ($includeMemory) {
+        $col = $columns >= 3 ? 'col3' : ($columns >= 2 ? 'col2' : 'col1');
+        $entries[] = "adfm_memory:{$col}:open:0";
+    }
+    if ($includeSdwan) {
+        $entries[] = 'adfm_sdwan:col1:open:0';
+    }
+
+    $widgetsCfg = adfm_cfg_get('widgets', []);
+    if (!is_array($widgetsCfg)) {
+        $widgetsCfg = [];
+    }
+
+    // Remove instâncias antigas adfm_bandwidth-* antes de recriar as selecionadas
+    foreach (array_keys($widgetsCfg) as $key) {
+        if (str_starts_with((string)$key, 'adfm_bandwidth-')) {
+            unset($widgetsCfg[$key]);
+        }
+    }
+
+    foreach ($selectedIfs as $idx => $ifKey) {
+        $colNum = ($idx % $columns) + 1;
+        $ifDescr = (string)($availableIfs[$ifKey] ?? strtoupper($ifKey));
+        $widgetsCfg["adfm_bandwidth-{$idx}"] = [
+            'interface' => $ifKey,
+            'descr' => "Bandwidth - {$ifDescr}",
+        ];
+        $entries[] = "adfm_bandwidth:col{$colNum}:open:{$idx}";
+    }
+
+    $sequence = implode(',', $entries);
+    $widgetsCfg['sequence'] = $sequence;
+
+    adfm_cfg_set('widgets', $widgetsCfg);
+    adfm_cfg_set('system/webgui/dashboardcolumns', $columns);
+
+    if (function_exists('save_widget_settings') && !empty($_SESSION['Username'])) {
+        global $user_settings;
+        if (!is_array($user_settings)) {
+            $user_settings = [];
+        }
+        $user_settings['widgets'] = $widgetsCfg;
+        save_widget_settings($_SESSION['Username'], $user_settings['widgets'], 'ADFM Theme NextGen: preset FortiOS aplicado.');
+    }
+
+    if (function_exists('write_config')) {
+        write_config("ADFM Theme NextGen: preset de Dashboard FortiOS aplicado ({$columns} colunas, " . count($selectedIfs) . " gráfico(s) Bandwidth).");
+    }
+
+    return [
+        'ok' => true,
+        'columns' => $columns,
+        'sequence' => $sequence,
+        'bandwidth_interfaces' => $selectedIfs,
+    ];
+}
+
+function adfm_theme_restore_dashboard(): array
+{
+    $prev = adfm_cfg_get(ADFM_THEME_CONFIG_PATH . '/previous_dashboard', null);
+    $widgetsCfg = adfm_cfg_get('widgets', []);
+    if (!is_array($widgetsCfg)) {
+        $widgetsCfg = [];
+    }
+
+    // Limpa instâncias adfm_bandwidth-*
+    foreach (array_keys($widgetsCfg) as $key) {
+        if (str_starts_with((string)$key, 'adfm_bandwidth-')) {
+            unset($widgetsCfg[$key]);
+        }
+    }
+
+    if (is_array($prev) && array_key_exists('sequence', $prev)) {
+        $restoredSeq = (string)$prev['sequence'];
+        $restoredCols = max(1, (int)($prev['dashboardcolumns'] ?? 2));
+        $widgetsCfg['sequence'] = $restoredSeq;
+        adfm_cfg_set('widgets', $widgetsCfg);
+        adfm_cfg_set('system/webgui/dashboardcolumns', $restoredCols);
+    } else {
+        // Sem backup prévio: remove apenas entradas adfm_* preservando widgets nativos
+        $currentSeq = (string)($widgetsCfg['sequence'] ?? '');
+        $parts = array_filter(explode(',', $currentSeq), function ($item) {
+            $item = trim($item);
+            if ($item === '') {
+                return false;
+            }
+            return !str_starts_with($item, 'adfm_sysinfo:')
+                && !str_starts_with($item, 'adfm_cpu:')
+                && !str_starts_with($item, 'adfm_memory:')
+                && !str_starts_with($item, 'adfm_bandwidth:');
+        });
+        $restoredSeq = implode(',', $parts);
+        $restoredCols = (int)adfm_cfg_get('system/webgui/dashboardcolumns', 2);
+        $widgetsCfg['sequence'] = $restoredSeq;
+        adfm_cfg_set('widgets', $widgetsCfg);
+    }
+
+    if (function_exists('save_widget_settings') && !empty($_SESSION['Username'])) {
+        global $user_settings;
+        if (!is_array($user_settings)) {
+            $user_settings = [];
+        }
+        $user_settings['widgets'] = $widgetsCfg;
+        save_widget_settings($_SESSION['Username'], $user_settings['widgets'], 'ADFM Theme NextGen: dashboard restaurado.');
+    }
+
+    if (function_exists('write_config')) {
+        write_config('ADFM Theme NextGen: layout de Dashboard restaurado.');
+    }
+
+    return ['ok' => true, 'sequence' => $restoredSeq, 'columns' => $restoredCols];
+}
+
 function adfm_theme_register_menu(): void
 {
     $menus = adfm_cfg_get('installedpackages/menu', []);
@@ -138,7 +317,7 @@ function adfm_theme_register_menu(): void
     }
     $menus[] = [
         'name' => 'ADFM NextGen Theme',
-        'tooltiptext' => 'Ativar ou restaurar os temas visuais ADFM NextGen (Dark / Light)',
+        'tooltiptext' => 'Ativar temas ADFM NextGen (Dark / Light) e configurar Dashboard estilo FortiOS',
         'section' => 'System',
         'url' => '/adfm_theme_settings.php',
     ];

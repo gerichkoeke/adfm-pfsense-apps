@@ -106,7 +106,7 @@ def build_deinstall_script(has_sdwan: bool, has_theme: bool) -> str:
         lines.extend([
             '    if [ -x /usr/local/bin/php ] && [ -f /etc/inc/config.inc ]; then',
             '        if [ -f /usr/local/pkg/adfm_theme.inc ]; then',
-            '            /usr/local/bin/php -r \'require_once("/etc/inc/config.inc"); require_once("/usr/local/pkg/adfm_theme.inc"); adfm_theme_restore_original(); adfm_theme_unregister_menu();\' || true',
+            '            /usr/local/bin/php -r \'require_once("/etc/inc/config.inc"); require_once("/usr/local/pkg/adfm_theme.inc"); adfm_theme_restore_original(); adfm_theme_restore_dashboard(); adfm_theme_unregister_menu();\' || true',
             "        fi",
             '        /usr/local/bin/php -r \'$prev = $argv[1]; require_once("/etc/inc/config.inc"); if (function_exists("config_set_path")) { $cur = (string)config_get_path("system/webgui/webguicss", ""); if (strpos($cur, "ADFM-NextGen-") === 0) { config_set_path("system/webgui/webguicss", $prev !== "" ? $prev : "pfSense.css"); write_config("ADFM pkg-static delete: restaurado webguicss anterior."); } }\' "${PREV_CSS}" || true',
             '        echo "[ADFM] Tema restaurado e menu removido."',
@@ -223,7 +223,7 @@ def create_pkg(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Gera pacotes FreeBSD .pkg para pfSense.")
-    parser.add_argument("--version", default="1.0.2", help="Versão dos pacotes (padrão: 1.0.2)")
+    parser.add_argument("--version", default="1.1.0", help="Versão dos pacotes (padrão: 1.1.0)")
     parser.add_argument("--out-dir", required=True, help="Diretório de saída para os arquivos .pkg")
     args = parser.parse_args()
 

@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes deste repositório são documentadas neste arquivo, seguindo [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-29
+
+### Adicionado (Widgets Modulares Estilo FortiOS 7.4)
+- **Endpoint autenticado `adfm_dashboard_api.php`**: coleta em tempo real (somente leitura, sem credenciais) de CPU, memória, states do `pf`, uptime e contadores `inbytes`/`outbytes` de todas as interfaces configuradas (incluindo `enc0` IPsec quando ativo).
+- **Widget `System Information (ADFM)`**: card compacto com apenas 7 linhas essenciais (`Hostname`, `Device ID`, `Firmware`, `Mode`, `System time`, `Uptime` e `WAN IP`).
+- **Widget `CPU` (separado)**: gráfico SVG em tempo real (janela 60s, linha azul) com `Current usage %` e `Load`.
+- **Widget `Memory` (separado)**: gráfico SVG âmbar em tempo real estilo FortiOS com `Current usage %` e `States`.
+- **Widget `Bandwidth` multi-instância por interface (`adfm_bandwidth_allow_multiple_widget_copies = true`)**: permite escolher **quais interfaces ganham card individual** (gráfico bidirecional SVG Inbound azul / Outbound âmbar), configurável tanto pela chave inglesa do próprio card quanto em lote no painel `System > ADFM NextGen Theme`.
+- **Preset de Dashboard em 1 clique com rollback**: `Aplicar Dashboard Estilo FortiOS` (2/3/4 colunas + seleção de cards e interfaces) e `Restaurar Dashboard Original`, além de restauração automática no `deinstall` do `.pkg`.
+
 ## [1.0.2] - 2026-12-29
 
 ### Redesign Estilo FortiOS 7.4 (Sidebar Fixa + Cards Planos)

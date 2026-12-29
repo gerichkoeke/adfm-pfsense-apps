@@ -13,7 +13,7 @@
  */
 
 if (!defined('ADFM_SDWAN_VERSION')) {
-    define('ADFM_SDWAN_VERSION', '1.0.2');
+    define('ADFM_SDWAN_VERSION', '1.1.0');
 }
 
 if (!defined('ADFM_SDWAN_CONFIG_PATH')) {

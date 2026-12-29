@@ -1,5 +1,5 @@
 name: "pfSense-pkg-adfm-sdwan"
-version: "1.0.2"
+version: "1.1.0"
 origin: "net/pfSense-pkg-adfm-sdwan"
 comment: "ADFM SD-WAN management module for pfSense"
 desc: "Additive multi-WAN quality monitoring (latency, jitter, packet loss), SLA profiles, failover/load-balance Gateway Groups, and explicit-confirmation PBR rules using native pfSense tools."

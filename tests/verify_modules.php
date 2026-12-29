@@ -308,10 +308,35 @@ adfm_theme_unregister_menu();
 $themeMenusAfter = array_filter(config_get_path('installedpackages/menu', []), fn($m) => ($m['url'] ?? '') === '/adfm_theme_settings.php');
 check(count($themeMenusAfter) === 0, 'Menu Theme removido no unregister');
 
+// Preset de Dashboard estilo FortiOS (cards separados + Bandwidth por interface) e rollback
+$GLOBALS['__mock_config']['widgets'] = ['sequence' => 'system_information:col1:open:0,traffic_graphs:col2:open:0'];
+$GLOBALS['__mock_config']['system']['webgui']['dashboardcolumns'] = 2;
+
+$presetRes = adfm_theme_apply_dashboard_preset([
+    'columns' => 3,
+    'include_sysinfo' => true,
+    'include_cpu' => true,
+    'include_memory' => true,
+    'include_sdwan' => true,
+    'bandwidth_interfaces' => ['wan', 'lan', 'opt1'],
+]);
+check($presetRes['ok'] === true && $presetRes['columns'] === 3, 'Preset Dashboard aplica 3 colunas');
+check(str_contains($presetRes['sequence'], 'adfm_sysinfo:col1:open:0'), 'Preset inclui card System Information compacto');
+check(str_contains($presetRes['sequence'], 'adfm_cpu:col2:open:0'), 'Preset inclui card CPU separado');
+check(str_contains($presetRes['sequence'], 'adfm_memory:col3:open:0'), 'Preset inclui card Memory separado');
+check(str_contains($presetRes['sequence'], 'adfm_bandwidth:col1:open:0') && str_contains($presetRes['sequence'], 'adfm_bandwidth:col2:open:1') && str_contains($presetRes['sequence'], 'adfm_bandwidth:col3:open:2'), 'Preset cria 3 cards Bandwidth independentes');
+check((config_get_path('widgets/adfm_bandwidth-0/interface') === 'wan') && (config_get_path('widgets/adfm_bandwidth-1/interface') === 'lan') && (config_get_path('widgets/adfm_bandwidth-2/interface') === 'opt1'), 'Cada card Bandwidth salvo com sua própria interface');
+check(adfm_theme_has_saved_dashboard() === true, 'Preset preserva layout anterior para rollback');
+
+$restoredDash = adfm_theme_restore_dashboard();
+check($restoredDash['ok'] === true && $restoredDash['sequence'] === 'system_information:col1:open:0,traffic_graphs:col2:open:0', 'Rollback restaura sequence original do Dashboard');
+check((int)config_get_path('system/webgui/dashboardcolumns') === 2, 'Rollback restaura dashboardcolumns original');
+check(config_get_path('widgets/adfm_bandwidth-0') === null, 'Rollback remove instâncias adfm_bandwidth-*');
+
 /* =====================================================================
  * 6. Checksums SHA-256, extração limpa e validação dos pacotes .pkg
  * ===================================================================== */
-foreach ([$repoDir . '/releases/v1.0.2', $repoDir . '/releases/latest/download'] as $releasePath) {
+foreach ([$repoDir . '/releases/v1.1.0', $repoDir . '/releases/latest/download'] as $releasePath) {
     if (is_dir($releasePath)) {
         $out = [];
         $code = 0;
@@ -326,7 +351,7 @@ $latestDownload = $repoDir . '/releases/latest/download';
 if (is_dir($latestDownload)) {
     $tmpExtract = sys_get_temp_dir() . '/adfm-extract-' . bin2hex(random_bytes(4));
     mkdir($tmpExtract, 0755, true);
-    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.0.2.tar.gz';
+    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.1.0.tar.gz';
     $out = [];
     $code = 0;
     exec('tar -xzf ' . escapeshellarg($tarSuite) . ' -C ' . escapeshellarg($tmpExtract) . ' 2>&1', $out, $code);
@@ -334,6 +359,11 @@ if (is_dir($latestDownload)) {
     check(file_exists($tmpExtract . '/usr/local/pkg/adfm_sdwan.inc'), 'Suite contém adfm_sdwan.inc');
     check(file_exists($tmpExtract . '/usr/local/www/css/ADFM-NextGen-Dark.css'), 'Suite contém ADFM-NextGen-Dark.css');
     check(file_exists($tmpExtract . '/usr/local/www/css/ADFM-NextGen-Light.css'), 'Suite contém ADFM-NextGen-Light.css');
+    check(file_exists($tmpExtract . '/usr/local/www/adfm_dashboard_api.php'), 'Suite contém adfm_dashboard_api.php');
+    check(file_exists($tmpExtract . '/usr/local/www/widgets/widgets/adfm_sysinfo.widget.php'), 'Suite contém adfm_sysinfo.widget.php');
+    check(file_exists($tmpExtract . '/usr/local/www/widgets/widgets/adfm_cpu.widget.php'), 'Suite contém adfm_cpu.widget.php');
+    check(file_exists($tmpExtract . '/usr/local/www/widgets/widgets/adfm_memory.widget.php'), 'Suite contém adfm_memory.widget.php');
+    check(file_exists($tmpExtract . '/usr/local/www/widgets/widgets/adfm_bandwidth.widget.php'), 'Suite contém adfm_bandwidth.widget.php');
     exec('rm -rf ' . escapeshellarg($tmpExtract));
 
     // Validação estrutural completa dos 15 pacotes nativos FreeBSD (.pkg)

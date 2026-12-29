@@ -749,3 +749,150 @@ option:checked {
         margin-right: 0 !important;
     }
 }
+
+/* =====================================================================
+ * Widgets ADFM estilo FortiOS (System Information, CPU, Memory, Bandwidth)
+ * ===================================================================== */
+.adfm-sysinfo-wrap {
+    padding: 4px 8px;
+}
+
+.adfm-sysinfo-table {
+    margin-bottom: 0;
+    font-size: 12.5px;
+}
+
+.adfm-sysinfo-table > tbody > tr > th {
+    width: 38%;
+    color: var(--adfm-text-muted);
+    font-weight: 500;
+    border-top: 1px solid var(--adfm-border);
+    padding: 6px 8px;
+}
+
+.adfm-sysinfo-table > tbody > tr > td {
+    color: var(--adfm-text);
+    border-top: 1px solid var(--adfm-border);
+    padding: 6px 8px;
+    word-break: break-word;
+}
+
+.adfm-sysinfo-table > tbody > tr:first-child > th,
+.adfm-sysinfo-table > tbody > tr:first-child > td {
+    border-top: 0;
+}
+
+.adfm-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+}
+
+.adfm-chart-wrap {
+    padding: 8px 10px 10px 10px;
+}
+
+.adfm-chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.adfm-grid line {
+    stroke: #2c323d;
+    stroke-width: 1;
+}
+
+.adfm-grid .adfm-zero-line {
+    stroke: #526074;
+    stroke-width: 1.1;
+}
+
+.adfm-axis-labels text {
+    fill: #9fb0c9 !important;
+    font-size: 9.5px;
+}
+
+.adfm-line-cpu {
+    fill: none;
+    stroke: #38bdf8;
+    stroke-width: 1.8;
+}
+
+.adfm-area-cpu {
+    fill: rgba(56, 189, 248, 0.2);
+}
+
+.adfm-line-mem {
+    fill: none;
+    stroke: #f59e0b;
+    stroke-width: 1.6;
+}
+
+.adfm-area-mem {
+    fill: rgba(245, 158, 11, 0.55);
+}
+
+.adfm-line-in {
+    fill: none;
+    stroke: #38bdf8;
+    stroke-width: 1.5;
+}
+
+.adfm-area-in {
+    fill: rgba(56, 189, 248, 0.35);
+}
+
+.adfm-line-out {
+    fill: none;
+    stroke: #f59e0b;
+    stroke-width: 1.5;
+}
+
+.adfm-area-out {
+    fill: rgba(245, 158, 11, 0.35);
+}
+
+.adfm-chart-footer {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--adfm-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--adfm-text-muted);
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.adfm-chart-footer strong {
+    color: #f1f5f9;
+}
+
+.adfm-if-pill {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    background-color: var(--adfm-surface-alt);
+    border: 1px solid var(--adfm-border-strong);
+    color: var(--adfm-text);
+}
+
+.adfm-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 3px;
+    vertical-align: middle;
+}
+
+.adfm-dot-in {
+    background-color: #38bdf8;
+}
+
+.adfm-dot-out {
+    background-color: #f59e0b;
+}
