@@ -7,7 +7,7 @@
         ]]>
     </copyright>
     <name>adfm_theme</name>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <title>ADFM: NextGen Visual Theme</title>
     <include_file>/usr/local/pkg/adfm_theme.inc</include_file>
     <menu>

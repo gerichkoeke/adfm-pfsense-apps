@@ -3,7 +3,8 @@
  * adfm_sysinfo.widget.php
  *
  * Card compacto estilo FortiOS 7.4 com apenas 7 informações essenciais:
- * Hostname, Netgate ID / Plataforma, Firmware, Mode, System time, Uptime e WAN IP.
+ * Hostname, Device ID, Firmware, Mode, System time, Uptime e WAN IP.
+ * Autocontido: injeta estilos base caso o CSS externo esteja em cache.
  */
 
 require_once('guiconfig.inc');
@@ -38,36 +39,36 @@ if ($wanIp === '') {
 $statesText = function_exists('get_pfstate') ? (string)get_pfstate(false) : '';
 $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)($widgetname ?? 'adfm_sysinfo-0'));
 ?>
-<div class="adfm-sysinfo-wrap">
-    <table class="table table-condensed adfm-sysinfo-table">
+<div class="adfm-sysinfo-wrap" style="padding:4px 8px;">
+    <table class="table table-condensed adfm-sysinfo-table" style="margin-bottom:0;font-size:12.5px;">
         <tbody>
             <tr>
-                <th><?=gettext('Hostname')?></th>
+                <th style="width:38%;font-weight:500;">Hostname</th>
                 <td><strong><?=htmlspecialchars($fqdn, ENT_QUOTES, 'UTF-8')?></strong></td>
             </tr>
             <tr>
-                <th><?=gettext('Device ID')?></th>
-                <td><span class="adfm-mono"><?=htmlspecialchars($netgateId !== '' ? $netgateId : 'N/A', ENT_QUOTES, 'UTF-8')?></span></td>
+                <th style="font-weight:500;">Device ID</th>
+                <td><span class="adfm-mono" style="font-family:monospace;font-size:12px;"><?=htmlspecialchars($netgateId !== '' ? $netgateId : 'N/A', ENT_QUOTES, 'UTF-8')?></span></td>
             </tr>
             <tr>
-                <th><?=gettext('Firmware')?></th>
+                <th style="font-weight:500;">Firmware</th>
                 <td><?=htmlspecialchars($version !== '' ? $version : 'pfSense', ENT_QUOTES, 'UTF-8')?></td>
             </tr>
             <tr>
-                <th><?=gettext('Mode')?></th>
+                <th style="font-weight:500;">Mode</th>
                 <td><?=htmlspecialchars($modeText, ENT_QUOTES, 'UTF-8')?><?=($statesText !== '' ? ' <span class="text-muted small">(' . htmlspecialchars($statesText, ENT_QUOTES, 'UTF-8') . ' states)</span>' : '')?></td>
             </tr>
             <tr>
-                <th><?=gettext('System time')?></th>
+                <th style="font-weight:500;">System time</th>
                 <td id="<?=$safeId?>_time"><?=htmlspecialchars($sysTime, ENT_QUOTES, 'UTF-8')?></td>
             </tr>
             <tr>
-                <th><?=gettext('Uptime')?></th>
+                <th style="font-weight:500;">Uptime</th>
                 <td id="<?=$safeId?>_uptime"><?=htmlspecialchars($uptime, ENT_QUOTES, 'UTF-8')?></td>
             </tr>
             <tr>
-                <th><?=gettext('WAN IP')?></th>
-                <td><span class="adfm-mono"><?=htmlspecialchars($wanIp, ENT_QUOTES, 'UTF-8')?></span></td>
+                <th style="font-weight:500;">WAN IP</th>
+                <td><span class="adfm-mono" style="font-family:monospace;font-size:12px;"><?=htmlspecialchars($wanIp, ENT_QUOTES, 'UTF-8')?></span></td>
             </tr>
         </tbody>
     </table>
@@ -75,6 +76,18 @@ $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)($widgetname ?? 'adfm_sy
 <script type="text/javascript">
 //<![CDATA[
 (function () {
+    if (!document.getElementById('adfm-widgets-inline-css')) {
+        var st = document.createElement('style');
+        st.id = 'adfm-widgets-inline-css';
+        st.textContent =
+            '.adfm-chart-wrap{padding:8px 10px 10px 10px;}' +
+            '.adfm-chart-svg{width:100%;height:auto;display:block;}' +
+            '.adfm-chart-footer{margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.28);display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:8px;flex-wrap:wrap;}' +
+            '.adfm-if-pill{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600;border:1px solid rgba(148,163,184,0.4);}' +
+            '.adfm-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle;}';
+        document.head.appendChild(st);
+    }
+
     if (!window.AdfmDashboardPoller) {
         window.AdfmDashboardPoller = {
             subscribers: [],

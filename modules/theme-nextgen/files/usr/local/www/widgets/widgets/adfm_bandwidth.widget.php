@@ -3,11 +3,8 @@
  * adfm_bandwidth.widget.php
  *
  * Card multi-instância estilo FortiOS 7.4 para tráfego (Inbound/Outbound)
- * de UMA interface selecionável por card.
- *
- * Permite criar quantos cards Bandwidth o administrador quiser (WAN, LAN,
- * OPT1, IPsec etc.), cada um com seu próprio gráfico bidirecional SVG e
- * configuração pela chave inglesa no cabeçalho do widget.
+ * de UMA interface selecionável por card. Atributos SVG inline garantem
+ * cores corretas mesmo com CSS em cache ou tema nativo do pfSense.
  */
 
 require_once('guiconfig.inc');
@@ -59,34 +56,34 @@ $selectedDescr = (string)($ifdescrs[$selectedIf] ?? strtoupper($selectedIf));
 $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '_', $thisWidgetKey);
 $footerId = isset($widget_panel_footer_id) ? (string)$widget_panel_footer_id : ('widget-' . $thisWidgetKey . '_panel-footer');
 ?>
-<div class="adfm-chart-wrap" id="<?=$safeId?>_wrap">
-    <svg id="<?=$safeId?>_svg" class="adfm-chart-svg" viewBox="0 0 360 150" preserveAspectRatio="none" role="img" aria-label="Bandwidth chart <?=htmlspecialchars($selectedDescr, ENT_QUOTES, 'UTF-8')?>">
+<div class="adfm-chart-wrap" id="<?=$safeId?>_wrap" style="padding:8px 10px 10px 10px;">
+    <svg id="<?=$safeId?>_svg" class="adfm-chart-svg" viewBox="0 0 420 165" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;" role="img" aria-label="Bandwidth chart <?=htmlspecialchars($selectedDescr, ENT_QUOTES, 'UTF-8')?>">
         <g class="adfm-grid">
-            <line x1="56" y1="12" x2="352" y2="12"></line>
-            <line x1="56" y1="40" x2="352" y2="40"></line>
-            <line x1="56" y1="68" x2="352" y2="68" class="adfm-zero-line"></line>
-            <line x1="56" y1="96" x2="352" y2="96"></line>
-            <line x1="56" y1="124" x2="352" y2="124"></line>
+            <line x1="68" y1="12" x2="408" y2="12" stroke="rgba(148,163,184,0.28)" stroke-width="1"></line>
+            <line x1="68" y1="43" x2="408" y2="43" stroke="rgba(148,163,184,0.28)" stroke-width="1"></line>
+            <line x1="68" y1="74" x2="408" y2="74" class="adfm-zero-line" stroke="rgba(148,163,184,0.55)" stroke-width="1.2"></line>
+            <line x1="68" y1="105" x2="408" y2="105" stroke="rgba(148,163,184,0.28)" stroke-width="1"></line>
+            <line x1="68" y1="136" x2="408" y2="136" stroke="rgba(148,163,184,0.28)" stroke-width="1"></line>
         </g>
-        <g class="adfm-axis-labels">
-            <text id="<?=$safeId?>_max_in" x="50" y="15" text-anchor="end">—</text>
-            <text id="<?=$safeId?>_mid_in" x="50" y="43" text-anchor="end">—</text>
-            <text x="50" y="71" text-anchor="end">0 bps</text>
-            <text id="<?=$safeId?>_mid_out" x="50" y="99" text-anchor="end">—</text>
-            <text id="<?=$safeId?>_max_out" x="50" y="127" text-anchor="end">—</text>
-            <text x="56" y="142" text-anchor="start">60s ago</text>
-            <text x="204" y="142" text-anchor="middle">30s ago</text>
-            <text x="352" y="142" text-anchor="end">Now</text>
+        <g class="adfm-axis-labels" font-size="10" fill="#94a3b8">
+            <text id="<?=$safeId?>_max_in" x="62" y="16" text-anchor="end">—</text>
+            <text id="<?=$safeId?>_mid_in" x="62" y="47" text-anchor="end">—</text>
+            <text x="62" y="78" text-anchor="end">0 bps</text>
+            <text id="<?=$safeId?>_mid_out" x="62" y="109" text-anchor="end">—</text>
+            <text id="<?=$safeId?>_max_out" x="62" y="140" text-anchor="end">—</text>
+            <text x="68" y="156" text-anchor="start">60s ago</text>
+            <text x="238" y="156" text-anchor="middle">30s ago</text>
+            <text x="408" y="156" text-anchor="end">Now</text>
         </g>
-        <path id="<?=$safeId?>_in_area" class="adfm-area-in" d=""></path>
-        <path id="<?=$safeId?>_in_line" class="adfm-line-in" d=""></path>
-        <path id="<?=$safeId?>_out_area" class="adfm-area-out" d=""></path>
-        <path id="<?=$safeId?>_out_line" class="adfm-line-out" d=""></path>
+        <path id="<?=$safeId?>_in_area" class="adfm-area-in" fill="rgba(43,130,212,0.42)" stroke="none" d=""></path>
+        <path id="<?=$safeId?>_in_line" class="adfm-line-in" fill="none" stroke="#3b82f6" stroke-width="1.8" stroke-linejoin="round" d=""></path>
+        <path id="<?=$safeId?>_out_area" class="adfm-area-out" fill="rgba(245,158,11,0.42)" stroke="none" d=""></path>
+        <path id="<?=$safeId?>_out_line" class="adfm-line-out" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-linejoin="round" d=""></path>
     </svg>
-    <div class="adfm-chart-footer adfm-bw-stats">
-        <span class="adfm-if-pill"><?=htmlspecialchars($selectedDescr, ENT_QUOTES, 'UTF-8')?></span>
-        <span><span class="adfm-dot adfm-dot-in"></span> In: <strong id="<?=$safeId?>_in_val">0 bps</strong></span>
-        <span><span class="adfm-dot adfm-dot-out"></span> Out: <strong id="<?=$safeId?>_out_val">0 bps</strong></span>
+    <div class="adfm-chart-footer adfm-bw-stats" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.28);display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:8px;flex-wrap:wrap;">
+        <span class="adfm-if-pill" style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600;border:1px solid rgba(148,163,184,0.4);"><?=htmlspecialchars($selectedDescr, ENT_QUOTES, 'UTF-8')?></span>
+        <span><span class="adfm-dot adfm-dot-in" style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;background:#3b82f6;vertical-align:middle;"></span> In: <strong id="<?=$safeId?>_in_val">0 bps</strong></span>
+        <span><span class="adfm-dot adfm-dot-out" style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;background:#f59e0b;vertical-align:middle;"></span> Out: <strong id="<?=$safeId?>_out_val">0 bps</strong></span>
     </div>
 </div>
 
@@ -116,9 +113,20 @@ $footerId = isset($widget_panel_footer_id) ? (string)$widget_panel_footer_id : (
 <script type="text/javascript">
 //<![CDATA[
 (function () {
-    // Exibe o botão de configuração (chave inglesa) deste card
     var cfgBtn = document.querySelector('#widget-' + <?=json_encode($thisWidgetKey)?> + ' a.config');
     if (cfgBtn) cfgBtn.classList.remove('hidden');
+
+    if (!document.getElementById('adfm-widgets-inline-css')) {
+        var st = document.createElement('style');
+        st.id = 'adfm-widgets-inline-css';
+        st.textContent =
+            '.adfm-chart-wrap{padding:8px 10px 10px 10px;}' +
+            '.adfm-chart-svg{width:100%;height:auto;display:block;}' +
+            '.adfm-chart-footer{margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.28);display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:8px;flex-wrap:wrap;}' +
+            '.adfm-if-pill{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600;border:1px solid rgba(148,163,184,0.4);}' +
+            '.adfm-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle;}';
+        document.head.appendChild(st);
+    }
 
     if (!window.AdfmDashboardPoller) {
         window.AdfmDashboardPoller = {
@@ -190,7 +198,7 @@ $footerId = isset($widget_panel_footer_id) ? (string)$widget_panel_footer_id : (
         document.getElementById(id + '_mid_out').textContent = fmtBps(peak / 2);
         document.getElementById(id + '_max_out').textContent = fmtBps(peak);
 
-        var x0 = 56, x1 = 352, yZero = 68, yHalf = 56;
+        var x0 = 68, x1 = 408, yZero = 74, yHalf = 62;
         var span = maxPoints - 1;
         var offset = maxPoints - inSamples.length;
         var inPts = [], outPts = [];

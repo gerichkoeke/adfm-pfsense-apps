@@ -7,7 +7,7 @@
  */
 
 if (!defined('ADFM_THEME_VERSION')) {
-    define('ADFM_THEME_VERSION', '1.1.0');
+    define('ADFM_THEME_VERSION', '1.1.1');
 }
 
 if (!defined('ADFM_THEME_CONFIG_PATH')) {

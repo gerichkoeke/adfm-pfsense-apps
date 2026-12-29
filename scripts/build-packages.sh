@@ -8,7 +8,7 @@ set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 APP_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
-VERSION="${VERSION:-1.1.0}"
+VERSION="${VERSION:-1.1.1}"
 PUBLISH_DIR="${PUBLISH_DIR:-/var/www/admixcentral/public/pfsense-repo}"
 DIST_DIR="$APP_ROOT/dist"
 SKIP_PUBLISH=0

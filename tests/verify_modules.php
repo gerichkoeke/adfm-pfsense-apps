@@ -336,7 +336,7 @@ check(config_get_path('widgets/adfm_bandwidth-0') === null, 'Rollback remove ins
 /* =====================================================================
  * 6. Checksums SHA-256, extração limpa e validação dos pacotes .pkg
  * ===================================================================== */
-foreach ([$repoDir . '/releases/v1.1.0', $repoDir . '/releases/latest/download'] as $releasePath) {
+foreach ([$repoDir . '/releases/v1.1.1', $repoDir . '/releases/latest/download'] as $releasePath) {
     if (is_dir($releasePath)) {
         $out = [];
         $code = 0;
@@ -351,7 +351,7 @@ $latestDownload = $repoDir . '/releases/latest/download';
 if (is_dir($latestDownload)) {
     $tmpExtract = sys_get_temp_dir() . '/adfm-extract-' . bin2hex(random_bytes(4));
     mkdir($tmpExtract, 0755, true);
-    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.1.0.tar.gz';
+    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.1.1.tar.gz';
     $out = [];
     $code = 0;
     exec('tar -xzf ' . escapeshellarg($tarSuite) . ' -C ' . escapeshellarg($tmpExtract) . ' 2>&1', $out, $code);
@@ -364,6 +364,10 @@ if (is_dir($latestDownload)) {
     check(file_exists($tmpExtract . '/usr/local/www/widgets/widgets/adfm_cpu.widget.php'), 'Suite contém adfm_cpu.widget.php');
     check(file_exists($tmpExtract . '/usr/local/www/widgets/widgets/adfm_memory.widget.php'), 'Suite contém adfm_memory.widget.php');
     check(file_exists($tmpExtract . '/usr/local/www/widgets/widgets/adfm_bandwidth.widget.php'), 'Suite contém adfm_bandwidth.widget.php');
+    foreach (['adfm_cpu.widget.php', 'adfm_memory.widget.php', 'adfm_bandwidth.widget.php'] as $wf) {
+        $src = file_get_contents($root . '/modules/theme-nextgen/files/usr/local/www/widgets/widgets/' . $wf);
+        check(str_contains($src, 'fill=') && str_contains($src, 'stroke=') && !str_contains($src, 'preserveAspectRatio="none"'), "Widget {$wf} tem SVG autocontido (fill/stroke inline e sem distorção)");
+    }
     exec('rm -rf ' . escapeshellarg($tmpExtract));
 
     // Validação estrutural completa dos 15 pacotes nativos FreeBSD (.pkg)

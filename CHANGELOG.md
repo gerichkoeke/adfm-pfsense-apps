@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes deste repositório são documentadas neste arquivo, seguindo [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-29
+
+### Corrigido (Gráficos SVG Autocontidos)
+- Widgets `CPU`, `Memory`, `Bandwidth` e `System Information` agora incluem atributos `fill=` e `stroke=` diretamente no SVG e um bloco `<style id="adfm-widgets-inline-css">` injetado uma única vez — eliminando preenchimento preto padrão e linhas de grade invisíveis mesmo quando o navegador tem CSS antigo em cache ou usa o tema nativo do pfSense.
+- Alterado `preserveAspectRatio` de `none` para `xMidYMid meet` (`viewBox="0 0 420 150"` / `0 0 420 165`), mantendo textos dos eixos nítidos e sem distorção.
+
 ## [1.1.0] - 2026-12-29
 
 ### Adicionado (Widgets Modulares Estilo FortiOS 7.4)

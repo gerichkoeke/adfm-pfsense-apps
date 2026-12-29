@@ -1,7 +1,7 @@
 {
     "name": "adfm-theme-nextgen",
     "package_name": "pfSense-pkg-adfm-theme-nextgen",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "description": "Temas visuais FortiOS 7.4 (Light e Dark) e widgets modulares separados para pfSense (System Information compacto, CPU, Memory e Bandwidth por interface).",
     "author": "ADFM Engineering",
     "license": "BSD-2-Clause",
