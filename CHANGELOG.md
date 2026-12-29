@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes deste repositório são documentadas neste arquivo, seguindo [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-29
+
+### Adicionado (Zonas SD-WAN, VPN Overlay & MPLS estilo FortiGate)
+- **Zonas SD-WAN (`adfm_sdwan_zones.php`)**: permite agrupar e balancear múltiplos túneis **VPN** (`IPsec VTI`, `OpenVPN`, `WireGuard`) combinados com links de **Internet WAN** e **MPLS** usando estratégias `load_balance` (Tier 1 com pesos), `failover` (Tier 1→5) ou `hybrid` (ex.: MPLS + VPN em Tier 1, Backup em Tier 2).
+- **Sincronização automática segura**: salvar uma Zona atualiza pesos em `gateways/gateway_item` e sincroniza um `Gateway Group` nativo de mesmo nome em `gateways/gateway_group` sem alterar regras de firewall existentes.
+- **Exclusão protegida**: `adfm_sdwan_delete_zone()` recusa remover o `Gateway Group` nativo caso existam regras de firewall referenciando-o.
+- **Descoberta automática de túneis VPN (`adfm_sdwan_discover_vpn_tunnels`)**: diagnostica prontidão SD-WAN de túneis IPsec (`VTI` vs `Policy-Based`), OpenVPN e WireGuard, sem jamais expor PSKs, certificados ou chaves privadas.
+- **Classificação de transporte & Rotas Estáticas**: gateways automaticamente etiquetados (`WAN Internet`, `MPLS`, `IPsec VTI`, `OpenVPN`, `WireGuard`), novo perfil SLA padrão `Overlay VPN / MPLS`, cards de saúde das Zonas no dashboard principal e tabela somente leitura de rotas estáticas em `Regras SD-WAN (PBR)`.
+
 ## [1.1.1] - 2026-12-29
 
 ### Corrigido (Gráficos SVG Autocontidos)

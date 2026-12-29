@@ -75,7 +75,8 @@ include('head.inc');
 
 $tab_array = [];
 $tab_array[] = [gettext('Visão Geral & SLA'), false, '/adfm_sdwan.php'];
-$tab_array[] = [gettext('Grupos & Failover'), true, '/adfm_sdwan_groups.php'];
+$tab_array[] = [gettext('Zonas SD-WAN & VPN/MPLS'), false, '/adfm_sdwan_zones.php'];
+$tab_array[] = [gettext('Grupos & Thresholds'), true, '/adfm_sdwan_groups.php'];
 $tab_array[] = [gettext('Regras SD-WAN (PBR)'), false, '/adfm_sdwan_rules.php'];
 display_top_tabs($tab_array);
 

@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply_pbr_rule'])) {
 
 $metrics = adfm_sdwan_collect_metrics();
 $pbrRules = adfm_sdwan_list_pbr_rules();
+$staticRoutes = adfm_sdwan_list_static_routes();
 $interfaces = function_exists('get_configured_interface_with_descr') ? get_configured_interface_with_descr() : [];
 
 $pgtitle = [gettext('Services'), gettext('ADFM SD-WAN'), gettext('Regras SD-WAN (PBR)')];
@@ -41,7 +42,8 @@ include('head.inc');
 
 $tab_array = [];
 $tab_array[] = [gettext('Visão Geral & SLA'), false, '/adfm_sdwan.php'];
-$tab_array[] = [gettext('Grupos & Failover'), false, '/adfm_sdwan_groups.php'];
+$tab_array[] = [gettext('Zonas SD-WAN & VPN/MPLS'), false, '/adfm_sdwan_zones.php'];
+$tab_array[] = [gettext('Grupos & Thresholds'), false, '/adfm_sdwan_groups.php'];
 $tab_array[] = [gettext('Regras SD-WAN (PBR)'), true, '/adfm_sdwan_rules.php'];
 display_top_tabs($tab_array);
 
@@ -79,6 +81,13 @@ if (!empty($input_errors)) {
                 <label class="col-sm-2 control-label" for="pbr_gateway"><?=gettext('Gateway / Grupo')?></label>
                 <div class="col-sm-4">
                     <select name="gateway" id="pbr_gateway" class="form-control" required>
+                        <?php if (!empty($metrics['zones'])): ?>
+                        <optgroup label="Zonas SD-WAN (Internet / MPLS / VPN)">
+                            <?php foreach ($metrics['zones'] as $z): ?>
+                                <option value="<?=htmlspecialchars($z['name'], ENT_QUOTES, 'UTF-8')?>"><?=htmlspecialchars($z['name'], ENT_QUOTES, 'UTF-8')?> (<?=htmlspecialchars($z['strategy'], ENT_QUOTES, 'UTF-8')?>)</option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                        <?php endif; ?>
                         <optgroup label="Gateway Groups">
                             <?php foreach ($metrics['gateway_groups'] as $grp): ?>
                                 <option value="<?=htmlspecialchars($grp['name'], ENT_QUOTES, 'UTF-8')?>"><?=htmlspecialchars($grp['name'], ENT_QUOTES, 'UTF-8')?> (<?=htmlspecialchars($grp['trigger'], ENT_QUOTES, 'UTF-8')?>)</option>
@@ -185,6 +194,38 @@ if (!empty($input_errors)) {
                                     <span class="label label-default">Nativa</span>
                                 <?php endif; ?>
                             </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel panel-default">
+    <div class="panel-heading">
+        <h2 class="panel-title"><?=gettext('Rotas Estáticas (MPLS / VPN / WAN — Somente Leitura)')?></h2>
+    </div>
+    <div class="panel-body table-responsive">
+        <table class="table table-striped table-hover table-condensed">
+            <thead>
+                <tr>
+                    <th><?=gettext('Rede Destino')?></th>
+                    <th><?=gettext('Gateway')?></th>
+                    <th><?=gettext('Descrição')?></th>
+                    <th><?=gettext('Status')?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($staticRoutes)): ?>
+                    <tr><td colspan="4" class="text-center text-muted"><?=gettext('Nenhuma rota estática configurada.')?></td></tr>
+                <?php else: ?>
+                    <?php foreach ($staticRoutes as $sr): ?>
+                        <tr>
+                            <td><code><?=htmlspecialchars($sr['network'], ENT_QUOTES, 'UTF-8')?></code></td>
+                            <td><?=htmlspecialchars($sr['gateway'], ENT_QUOTES, 'UTF-8')?></td>
+                            <td><?=htmlspecialchars($sr['descr'], ENT_QUOTES, 'UTF-8')?></td>
+                            <td><?=($sr['disabled'] ? '<span class="label label-default">Desabilitada</span>' : '<span class="label label-success">Ativa</span>')?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>

@@ -223,7 +223,7 @@ def create_pkg(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Gera pacotes FreeBSD .pkg para pfSense.")
-    parser.add_argument("--version", default="1.1.1", help="Versão dos pacotes (padrão: 1.1.1)")
+    parser.add_argument("--version", default="1.2.0", help="Versão dos pacotes (padrão: 1.2.0)")
     parser.add_argument("--out-dir", required=True, help="Diretório de saída para os arquivos .pkg")
     args = parser.parse_args()
 

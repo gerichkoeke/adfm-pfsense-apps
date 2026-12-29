@@ -290,6 +290,78 @@ adfm_sdwan_unregister_menu();
 $sdwanMenusAfter = array_filter(config_get_path('installedpackages/menu', []), fn($m) => ($m['url'] ?? '') === '/adfm_sdwan.php');
 check(count($sdwanMenusAfter) === 0, 'Menu SD-WAN removido no unregister');
 
+// Classificação de links (WAN, MPLS, IPsec VTI, OpenVPN, WireGuard)
+check(adfm_sdwan_classify_link(['interface' => 'em0', 'name' => 'WAN_FIBRA'])['link_type'] === 'wan', 'Classifica WAN Internet');
+check(adfm_sdwan_classify_link(['interface' => 'em3', 'name' => 'LINK_MPLS_DC'])['link_type'] === 'mpls', 'Classifica MPLS');
+check(adfm_sdwan_classify_link(['interface' => 'ipsec1000', 'name' => 'VTI_MATRIZ'])['link_type'] === 'ipsec_vti', 'Classifica IPsec VTI');
+check(adfm_sdwan_classify_link(['interface' => 'ovpnc1', 'name' => 'OVPN_SP'])['link_type'] === 'openvpn', 'Classifica OpenVPN');
+check(adfm_sdwan_classify_link(['interface' => 'tun_wg0', 'name' => 'WG_CLOUD'])['link_type'] === 'wireguard', 'Classifica WireGuard');
+
+// Descoberta VPN (garantindo ZERO vazamento de PSK/privatekey)
+$GLOBALS['__mock_config']['interfaces'] = [
+    'opt3' => ['if' => 'ipsec1000', 'descr' => 'VTI_DC1'],
+    'opt4' => ['if' => 'ovpnc1', 'descr' => 'OVPN_DC2'],
+];
+$GLOBALS['__mock_config']['gateways']['gateway_item'][] = ['name' => 'GW_VTI_DC1', 'interface' => 'opt3', 'gateway' => '169.254.1.1', 'weight' => '1'];
+$GLOBALS['__mock_config']['gateways']['gateway_item'][] = ['name' => 'GW_OVPN_DC2', 'interface' => 'opt4', 'gateway' => '10.250.0.1', 'weight' => '1'];
+$GLOBALS['__mock_config']['ipsec'] = [
+    'phase1' => [
+        ['ikeid' => '1', 'descr' => 'DC1 VTI', 'remote-gateway' => '198.51.100.10', 'pre-shared-key' => 'SUPER_SECRET_PSK_12345'],
+        ['ikeid' => '2', 'descr' => 'DC2 Policy', 'remote-gateway' => '203.0.113.20', 'pre-shared-key' => 'ANOTHER_SECRET_99999'],
+    ],
+    'phase2' => [
+        ['ikeid' => '1', 'mode' => 'vti'],
+        ['ikeid' => '2', 'mode' => 'tunnel'],
+    ],
+];
+$GLOBALS['__mock_config']['openvpn'] = [
+    'openvpn-client' => [
+        ['vpnid' => '1', 'description' => 'Backup OVPN', 'server_addr' => 'vpn.example.net', 'auth_pass' => 'OVPN_SECRET_PASS'],
+    ],
+];
+$GLOBALS['__mock_config']['installedpackages']['wireguard'] = [
+    'tunnels' => [
+        'item' => [
+            ['name' => 'tun_wg0', 'descr' => 'WG Cloud', 'enabled' => 'yes', 'privatekey' => 'WG_SUPER_PRIVATE_KEY'],
+        ],
+    ],
+];
+$discovered = adfm_sdwan_discover_vpn_tunnels();
+$discJson = json_encode($discovered);
+check(count($discovered) === 4, 'Descoberta VPN encontra IPsec VTI, Policy-Based, OpenVPN e WireGuard');
+check($discovered[0]['sdwan_ready'] === true && $discovered[0]['gateway'] === 'GW_VTI_DC1', 'IPsec VTI com interface e gateway marcado como Pronto');
+check($discovered[1]['sdwan_ready'] === false, 'IPsec Policy-Based marcado como Pendente');
+check($discovered[2]['sdwan_ready'] === true && $discovered[2]['gateway'] === 'GW_OVPN_DC2', 'OpenVPN com interface e gateway marcado como Pronto');
+check(!str_contains($discJson, 'SUPER_SECRET_PSK') && !str_contains($discJson, 'OVPN_SECRET_PASS') && !str_contains($discJson, 'WG_SUPER_PRIVATE_KEY'), 'Descoberta VPN não vaza PSK/senhas/chaves privadas');
+
+// Zonas SD-WAN (load_balance + hybrid) e exclusão protegida
+$zoneRes = adfm_sdwan_save_zone([
+    'name' => 'SDWAN_OVERLAY_DC',
+    'zone_type' => 'hybrid',
+    'strategy' => 'load_balance',
+    'trigger' => 'downlosslatency',
+    'sla_profile' => 'overlay_vpn',
+    'descr' => 'Balanceamento MPLS + VPNs',
+    'members' => [
+        ['gateway' => 'GW_VTI_DC1', 'tier' => '2', 'weight' => 3],
+        ['gateway' => 'GW_OVPN_DC2', 'tier' => '3', 'weight' => 2],
+        ['gateway' => 'WAN1_GW', 'tier' => '1', 'weight' => 1],
+    ],
+]);
+check($zoneRes['ok'] === true, 'Zona SD-WAN salva com sucesso');
+check($zoneRes['zone']['members'][0]['tier'] === 1 && $zoneRes['zone']['members'][1]['tier'] === 1, 'Estratégia load_balance força todos os membros em Tier 1');
+$gwVti = array_values(array_filter(config_get_path('gateways/gateway_item', []), fn($g) => ($g['name'] ?? '') === 'GW_VTI_DC1'))[0] ?? [];
+check(($gwVti['weight'] ?? '') === '3', 'Zona SD-WAN sincronizou peso no gateway_item');
+$metricsWithZone = adfm_sdwan_collect_metrics('overlay_vpn');
+check(($metricsWithZone['summary']['total_zones'] ?? 0) === 1, 'collect_metrics() reporta 1 Zona SD-WAN');
+
+// Bloquear exclusão de gateway group em uso por regra PBR
+$GLOBALS['__mock_config']['filter']['rule'][] = ['type' => 'pass', 'interface' => 'lan', 'gateway' => 'SDWAN_OVERLAY_DC', 'descr' => 'PBR Zona'];
+$delBlocked = adfm_sdwan_delete_zone('SDWAN_OVERLAY_DC', true);
+check($delBlocked['ok'] === false && ($delBlocked['in_use'] ?? false) === true, 'delete_zone() bloqueia remoção de grupo em uso por regra');
+$delZoneOnly = adfm_sdwan_delete_zone('SDWAN_OVERLAY_DC', false);
+check($delZoneOnly['ok'] === true && count(adfm_sdwan_get_zones()) === 0, 'delete_zone() remove zona preservando grupo em uso');
+
 // Theme activate & restore
 $badTheme = adfm_theme_activate('../../etc/passwd');
 check($badTheme['ok'] === false, 'Tema rejeita arquivo inválido / path traversal');
@@ -336,7 +408,7 @@ check(config_get_path('widgets/adfm_bandwidth-0') === null, 'Rollback remove ins
 /* =====================================================================
  * 6. Checksums SHA-256, extração limpa e validação dos pacotes .pkg
  * ===================================================================== */
-foreach ([$repoDir . '/releases/v1.1.1', $repoDir . '/releases/latest/download'] as $releasePath) {
+foreach ([$repoDir . '/releases/v1.2.0', $repoDir . '/releases/latest/download'] as $releasePath) {
     if (is_dir($releasePath)) {
         $out = [];
         $code = 0;
@@ -351,12 +423,13 @@ $latestDownload = $repoDir . '/releases/latest/download';
 if (is_dir($latestDownload)) {
     $tmpExtract = sys_get_temp_dir() . '/adfm-extract-' . bin2hex(random_bytes(4));
     mkdir($tmpExtract, 0755, true);
-    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.1.1.tar.gz';
+    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.2.0.tar.gz';
     $out = [];
     $code = 0;
     exec('tar -xzf ' . escapeshellarg($tarSuite) . ' -C ' . escapeshellarg($tmpExtract) . ' 2>&1', $out, $code);
     check($code === 0, 'Extração limpa do tarball suite', implode('; ', $out));
     check(file_exists($tmpExtract . '/usr/local/pkg/adfm_sdwan.inc'), 'Suite contém adfm_sdwan.inc');
+    check(file_exists($tmpExtract . '/usr/local/www/adfm_sdwan_zones.php'), 'Suite contém adfm_sdwan_zones.php');
     check(file_exists($tmpExtract . '/usr/local/www/css/ADFM-NextGen-Dark.css'), 'Suite contém ADFM-NextGen-Dark.css');
     check(file_exists($tmpExtract . '/usr/local/www/css/ADFM-NextGen-Light.css'), 'Suite contém ADFM-NextGen-Light.css');
     check(file_exists($tmpExtract . '/usr/local/www/adfm_dashboard_api.php'), 'Suite contém adfm_dashboard_api.php');

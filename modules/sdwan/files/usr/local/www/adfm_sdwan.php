@@ -33,7 +33,8 @@ include('head.inc');
 
 $tab_array = [];
 $tab_array[] = [gettext('Visão Geral & SLA'), true, '/adfm_sdwan.php'];
-$tab_array[] = [gettext('Grupos & Failover'), false, '/adfm_sdwan_groups.php'];
+$tab_array[] = [gettext('Zonas SD-WAN & VPN/MPLS'), false, '/adfm_sdwan_zones.php'];
+$tab_array[] = [gettext('Grupos & Thresholds'), false, '/adfm_sdwan_groups.php'];
 $tab_array[] = [gettext('Regras SD-WAN (PBR)'), false, '/adfm_sdwan_rules.php'];
 display_top_tabs($tab_array);
 
@@ -64,9 +65,14 @@ function adfm_sdwan_badge_class(string $slaStatus): string
     <div class="col-md-3 col-sm-6">
         <div class="panel panel-default">
             <div class="panel-body text-center">
-                <div class="text-muted small"><?=gettext('LINKS MONITORADOS')?></div>
+                <div class="text-muted small"><?=gettext('LINKS / ZONAS SD-WAN')?></div>
                 <div id="kpi-total" style="font-size: 26px; font-weight: 700;"><?=(int)$summary['total_gateways']?></div>
-                <div class="small text-muted"><span id="kpi-groups"><?=(int)$summary['total_groups']?></span> <?=gettext('grupos ativos')?></div>
+                <div class="small text-muted">
+                    <span id="kpi-zones"><?=(int)($summary['total_zones'] ?? 0)?></span> zonas &middot;
+                    <span id="kpi-vpn"><?=(int)($summary['vpn_gateways'] ?? 0)?></span> VPN &middot;
+                    <span id="kpi-mpls"><?=(int)($summary['mpls_gateways'] ?? 0)?></span> MPLS &middot;
+                    <span id="kpi-groups"><?=(int)$summary['total_groups']?></span> grupos
+                </div>
             </div>
         </div>
     </div>
@@ -148,6 +154,7 @@ function adfm_sdwan_badge_class(string $slaStatus): string
             <thead>
                 <tr>
                     <th><?=gettext('Gateway')?></th>
+                    <th><?=gettext('Transporte')?></th>
                     <th><?=gettext('Interface')?></th>
                     <th><?=gettext('IP / Monitor')?></th>
                     <th><?=gettext('Latência (RTT)')?></th>
@@ -160,7 +167,7 @@ function adfm_sdwan_badge_class(string $slaStatus): string
             </thead>
             <tbody id="sdwan-gateways-tbody">
                 <?php if (empty($metrics['gateways'])): ?>
-                    <tr><td colspan="9" class="text-center text-muted"><?=gettext('Nenhum gateway encontrado no sistema.')?></td></tr>
+                    <tr><td colspan="10" class="text-center text-muted"><?=gettext('Nenhum gateway encontrado no sistema.')?></td></tr>
                 <?php else: ?>
                     <?php foreach ($metrics['gateways'] as $gw): ?>
                         <tr>
@@ -169,6 +176,11 @@ function adfm_sdwan_badge_class(string $slaStatus): string
                                 <?php if ($gw['default']): ?>
                                     <span class="label label-info">Default</span>
                                 <?php endif; ?>
+                            </td>
+                            <td>
+                                <span class="label <?=(($gw['is_vpn'] ?? false) ? 'label-primary' : (($gw['link_type'] ?? '') === 'mpls' ? 'label-warning' : 'label-default'))?>">
+                                    <?=htmlspecialchars($gw['link_label'] ?? 'WAN Internet', ENT_QUOTES, 'UTF-8')?>
+                                </span>
                             </td>
                             <td><?=htmlspecialchars($gw['friendly_interface'] ?: $gw['interface'], ENT_QUOTES, 'UTF-8')?></td>
                             <td>
@@ -188,6 +200,32 @@ function adfm_sdwan_badge_class(string $slaStatus): string
         </table>
     </div>
 </div>
+
+<?php if (!empty($metrics['zones'])): ?>
+<div class="panel panel-default">
+    <div class="panel-heading">
+        <h2 class="panel-title"><?=gettext('Zonas SD-WAN (Balanceamento Internet + MPLS + VPN)')?></h2>
+    </div>
+    <div class="panel-body" style="padding: 12px;">
+        <div class="row">
+            <?php foreach ($metrics['zones'] as $zone): ?>
+                <div class="col-md-4 col-sm-6">
+                    <div class="panel panel-default" style="margin-bottom: 10px;">
+                        <div class="panel-heading">
+                            <strong><?=htmlspecialchars($zone['name'], ENT_QUOTES, 'UTF-8')?></strong>
+                            <span class="label <?=($zone['zone_status'] === 'Saudável' ? 'label-success' : ($zone['zone_status'] === 'Degradada' ? 'label-warning' : 'label-danger'))?> pull-right"><?=htmlspecialchars($zone['zone_status'], ENT_QUOTES, 'UTF-8')?></span>
+                        </div>
+                        <div class="panel-body" style="padding: 8px 12px;">
+                            <div class="small text-muted"><?=htmlspecialchars($zone['zone_type'], ENT_QUOTES, 'UTF-8')?> &middot; <?=htmlspecialchars($zone['strategy'], ENT_QUOTES, 'UTF-8')?></div>
+                            <div class="small">Membros: <strong><?=count($zone['members'])?></strong> &middot; Tier 1 ativos: <strong><?=(int)$zone['tier1_active']?></strong></div>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <div class="panel panel-default">
     <div class="panel-heading">
@@ -249,6 +287,9 @@ function adfm_sdwan_badge_class(string $slaStatus): string
                 var data = JSON.parse(xhr.responseText);
                 document.getElementById('kpi-total').textContent = data.summary.total_gateways;
                 document.getElementById('kpi-groups').textContent = data.summary.total_groups;
+                if (document.getElementById('kpi-zones')) document.getElementById('kpi-zones').textContent = data.summary.total_zones || 0;
+                if (document.getElementById('kpi-vpn')) document.getElementById('kpi-vpn').textContent = data.summary.vpn_gateways || 0;
+                if (document.getElementById('kpi-mpls')) document.getElementById('kpi-mpls').textContent = data.summary.mpls_gateways || 0;
                 document.getElementById('kpi-ok').textContent = data.summary.ok;
                 document.getElementById('kpi-degraded').textContent = data.summary.degraded;
                 document.getElementById('kpi-violated').textContent = data.summary.violated;
@@ -258,15 +299,17 @@ function adfm_sdwan_badge_class(string $slaStatus): string
 
                 var tbody = document.getElementById('sdwan-gateways-tbody');
                 if (!data.gateways || data.gateways.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">Nenhum gateway encontrado no sistema.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted">Nenhum gateway encontrado no sistema.</td></tr>';
                     return;
                 }
                 var rows = '';
                 for (var i = 0; i < data.gateways.length; i++) {
                     var gw = data.gateways[i];
                     var reasons = (gw.sla_reasons && gw.sla_reasons.length) ? gw.sla_reasons.join('; ') : 'Dentro dos limites SLA';
+                    var linkCls = gw.is_vpn ? 'label-primary' : (gw.link_type === 'mpls' ? 'label-warning' : 'label-default');
                     rows += '<tr>'
                         + '<td><strong>' + esc(gw.name) + '</strong>' + (gw.default ? ' <span class="label label-info">Default</span>' : '') + '</td>'
+                        + '<td><span class="label ' + linkCls + '">' + esc(gw.link_label || 'WAN Internet') + '</span></td>'
                         + '<td>' + esc(gw.friendly_interface || gw.interface) + '</td>'
                         + '<td><div>' + esc(gw.gateway_ip || '—') + '</div><small class="text-muted">Mon: ' + esc(gw.monitor_ip || '—') + '</small></td>'
                         + '<td>' + (gw.delay_ms !== null ? gw.delay_ms.toFixed(2) + ' ms' : '—') + '</td>'

@@ -13,7 +13,7 @@
  */
 
 if (!defined('ADFM_SDWAN_VERSION')) {
-    define('ADFM_SDWAN_VERSION', '1.1.1');
+    define('ADFM_SDWAN_VERSION', '1.2.0');
 }
 
 if (!defined('ADFM_SDWAN_CONFIG_PATH')) {
@@ -121,6 +121,14 @@ function adfm_sdwan_default_sla_profiles(): array
             'max_latency_ms' => 120.0,
             'max_jitter_ms' => 30.0,
             'max_loss_pct' => 2.0,
+            'warn_ratio' => 0.75,
+        ],
+        [
+            'id' => 'overlay_vpn',
+            'name' => 'Overlay VPN / MPLS',
+            'max_latency_ms' => 90.0,
+            'max_jitter_ms' => 25.0,
+            'max_loss_pct' => 1.5,
             'warn_ratio' => 0.75,
         ],
         [
@@ -312,6 +320,430 @@ function adfm_sdwan_get_active_profile(?string $profileId = null): array
     return $profiles[0];
 }
 
+function adfm_sdwan_classify_link(array $gw): array
+{
+    $iface = strtolower((string)($gw['interface'] ?? ''));
+    $friendly = strtolower((string)($gw['friendlyiface'] ?? $gw['friendly_interface'] ?? ''));
+    $nameUpper = strtoupper((string)($gw['name'] ?? ''));
+    $descrUpper = strtoupper((string)($gw['descr'] ?? ''));
+    $blob = "{$nameUpper} {$descrUpper} " . strtoupper($friendly);
+
+    if (str_starts_with($iface, 'ipsec') || str_contains($blob, 'VTI') || str_contains($blob, 'IPSEC')) {
+        return ['link_type' => 'ipsec_vti', 'link_label' => 'IPsec VTI', 'is_vpn' => true];
+    }
+    if (str_starts_with($iface, 'ovpnc') || str_starts_with($iface, 'ovpns') || str_contains($blob, 'OPENVPN') || str_contains($blob, 'OVPN')) {
+        return ['link_type' => 'openvpn', 'link_label' => 'OpenVPN', 'is_vpn' => true];
+    }
+    if (str_starts_with($iface, 'tun_wg') || str_contains($blob, 'WIREGUARD') || preg_match('/(^|[^A-Z0-9])WG([^A-Z0-9]|$)/', $blob)) {
+        return ['link_type' => 'wireguard', 'link_label' => 'WireGuard', 'is_vpn' => true];
+    }
+    if (preg_match('/(^|[^A-Z0-9])(MPLS|L2L|P2P|DEDICADO|MATRIZ|DC)([^A-Z0-9]|$)/', $blob)) {
+        return ['link_type' => 'mpls', 'link_label' => 'MPLS', 'is_vpn' => false];
+    }
+    return ['link_type' => 'wan', 'link_label' => 'WAN Internet', 'is_vpn' => false];
+}
+
+function adfm_sdwan_discover_vpn_tunnels(): array
+{
+    $interfaces = adfm_cfg_get('interfaces', []);
+    if (!is_array($interfaces)) {
+        $interfaces = [];
+    }
+    $ifaceByReal = [];
+    foreach ($interfaces as $ifKey => $ifCfg) {
+        if (!is_array($ifCfg) || empty($ifCfg['if'])) {
+            continue;
+        }
+        $ifaceByReal[(string)$ifCfg['if']] = (string)$ifKey;
+    }
+
+    $gwItems = adfm_cfg_get('gateways/gateway_item', []);
+    $gwByIface = [];
+    if (is_array($gwItems)) {
+        foreach ($gwItems as $gw) {
+            if (!is_array($gw) || empty($gw['interface']) || empty($gw['name'])) {
+                continue;
+            }
+            $gwByIface[(string)$gw['interface']] = (string)$gw['name'];
+        }
+    }
+
+    $tunnels = [];
+
+    // 1. IPsec (Phase 1 + Phase 2) — NUNCA incluir pre-shared-key, cert ou segredos
+    $p1List = adfm_cfg_get('ipsec/phase1', []);
+    $p2List = adfm_cfg_get('ipsec/phase2', []);
+    $p2ByIke = [];
+    if (is_array($p2List)) {
+        foreach ($p2List as $p2) {
+            if (!is_array($p2)) {
+                continue;
+            }
+            $ikeid = (string)($p2['ikeid'] ?? '');
+            $p2ByIke[$ikeid][] = $p2;
+        }
+    }
+
+    if (is_array($p1List)) {
+        foreach ($p1List as $p1) {
+            if (!is_array($p1)) {
+                continue;
+            }
+            $ikeid = (string)($p1['ikeid'] ?? '');
+            $descr = (string)($p1['descr'] ?? "IPsec IKE {$ikeid}");
+            $remoteGw = (string)($p1['remote-gateway'] ?? '');
+            $disabled = isset($p1['disabled']);
+            $p2s = $p2ByIke[$ikeid] ?? [];
+
+            $isVti = false;
+            foreach ($p2s as $p2) {
+                if (strtolower((string)($p2['mode'] ?? '')) === 'vti') {
+                    $isVti = true;
+                    break;
+                }
+            }
+
+            $expectedReal = "ipsec{$ikeid}000";
+            $assignedIf = $ifaceByReal[$expectedReal] ?? '';
+            $gatewayName = $assignedIf !== '' ? ($gwByIface[$assignedIf] ?? '') : '';
+            $ready = ($isVti && $assignedIf !== '' && $gatewayName !== '' && !$disabled);
+
+            $note = 'Pronto para Zonas SD-WAN.';
+            if ($disabled) {
+                $note = 'Túnel desabilitado.';
+            } elseif (!$isVti) {
+                $note = 'Policy-Based (tunnel): converta a Phase 2 para Routed (VTI) para balancear em Zonas SD-WAN.';
+            } elseif ($assignedIf === '') {
+                $note = "Atribua a interface {$expectedReal} em Interfaces > Assignments.";
+            } elseif ($gatewayName === '') {
+                $note = "Crie/ative um gateway monitorado na interface {$assignedIf}.";
+            }
+
+            $tunnels[] = [
+                'type' => 'ipsec',
+                'type_label' => $isVti ? 'IPsec VTI' : 'IPsec Policy-Based',
+                'id' => "ipsec-{$ikeid}",
+                'descr' => $descr,
+                'remote' => $remoteGw,
+                'real_interface' => $isVti ? $expectedReal : "enc0",
+                'assigned_interface' => $assignedIf,
+                'gateway' => $gatewayName,
+                'disabled' => $disabled,
+                'sdwan_ready' => $ready,
+                'readiness_note' => $note,
+            ];
+        }
+    }
+
+    // 2. OpenVPN (clients e servers) — NUNCA incluir tls/cert/auth_pass
+    foreach (['openvpn-client' => 'ovpnc', 'openvpn-server' => 'ovpns'] as $cfgKey => $prefix) {
+        $list = adfm_cfg_get("openvpn/{$cfgKey}", []);
+        if (!is_array($list)) {
+            continue;
+        }
+        foreach ($list as $ovpn) {
+            if (!is_array($ovpn)) {
+                continue;
+            }
+            $vpnid = (string)($ovpn['vpnid'] ?? '');
+            $realIf = "{$prefix}{$vpnid}";
+            $assignedIf = $ifaceByReal[$realIf] ?? '';
+            $gatewayName = $assignedIf !== '' ? ($gwByIface[$assignedIf] ?? '') : '';
+            $disabled = isset($ovpn['disable']) || isset($ovpn['disabled']);
+            $ready = ($assignedIf !== '' && $gatewayName !== '' && !$disabled);
+
+            $note = 'Pronto para Zonas SD-WAN.';
+            if ($disabled) {
+                $note = 'Túnel OpenVPN desabilitado.';
+            } elseif ($assignedIf === '') {
+                $note = "Atribua a interface {$realIf} em Interfaces > Assignments.";
+            } elseif ($gatewayName === '') {
+                $note = "Crie um gateway monitorado na interface {$assignedIf}.";
+            }
+
+            $tunnels[] = [
+                'type' => 'openvpn',
+                'type_label' => $prefix === 'ovpnc' ? 'OpenVPN Client' : 'OpenVPN Server',
+                'id' => $realIf,
+                'descr' => (string)($ovpn['description'] ?? strtoupper($realIf)),
+                'remote' => (string)($ovpn['server_addr'] ?? ($ovpn['local_port'] ?? '')),
+                'real_interface' => $realIf,
+                'assigned_interface' => $assignedIf,
+                'gateway' => $gatewayName,
+                'disabled' => $disabled,
+                'sdwan_ready' => $ready,
+                'readiness_note' => $note,
+            ];
+        }
+    }
+
+    // 3. WireGuard — NUNCA incluir privatekey/presharedkey
+    $wgList = adfm_cfg_get('installedpackages/wireguard/tunnels/item', []);
+    if (is_array($wgList)) {
+        foreach ($wgList as $wg) {
+            if (!is_array($wg)) {
+                continue;
+            }
+            $realIf = (string)($wg['name'] ?? '');
+            if ($realIf === '') {
+                continue;
+            }
+            $assignedIf = $ifaceByReal[$realIf] ?? '';
+            $gatewayName = $assignedIf !== '' ? ($gwByIface[$assignedIf] ?? '') : '';
+            $disabled = isset($wg['enabled']) && strtolower((string)$wg['enabled']) === 'no';
+            $ready = ($assignedIf !== '' && $gatewayName !== '' && !$disabled);
+
+            $note = 'Pronto para Zonas SD-WAN.';
+            if ($disabled) {
+                $note = 'Túnel WireGuard desabilitado.';
+            } elseif ($assignedIf === '') {
+                $note = "Atribua a interface {$realIf} em Interfaces > Assignments.";
+            } elseif ($gatewayName === '') {
+                $note = "Crie um gateway monitorado na interface {$assignedIf}.";
+            }
+
+            $tunnels[] = [
+                'type' => 'wireguard',
+                'type_label' => 'WireGuard',
+                'id' => $realIf,
+                'descr' => (string)($wg['descr'] ?? $realIf),
+                'remote' => '',
+                'real_interface' => $realIf,
+                'assigned_interface' => $assignedIf,
+                'gateway' => $gatewayName,
+                'disabled' => $disabled,
+                'sdwan_ready' => $ready,
+                'readiness_note' => $note,
+            ];
+        }
+    }
+
+    return $tunnels;
+}
+
+function adfm_sdwan_get_zones(): array
+{
+    $zones = adfm_cfg_get(ADFM_SDWAN_CONFIG_PATH . '/zones', []);
+    if (!is_array($zones)) {
+        return [];
+    }
+    return array_values(array_filter($zones, fn($z) => is_array($z) && !empty($z['name'])));
+}
+
+function adfm_sdwan_save_zone(array $payload): array
+{
+    $name = preg_replace('/[^a-zA-Z0-9_]/', '', trim((string)($payload['name'] ?? '')));
+    if ($name === '' || strlen($name) > 31) {
+        return ['ok' => false, 'error' => 'Nome da zona inválido (máx. 31 caracteres, apenas letras, números e _).'];
+    }
+
+    $allowedTypes = ['internet', 'vpn_overlay', 'mpls', 'hybrid'];
+    $zoneType = (string)($payload['zone_type'] ?? 'hybrid');
+    if (!in_array($zoneType, $allowedTypes, true)) {
+        $zoneType = 'hybrid';
+    }
+
+    $allowedStrategies = ['load_balance', 'failover', 'hybrid'];
+    $strategy = (string)($payload['strategy'] ?? 'hybrid');
+    if (!in_array($strategy, $allowedStrategies, true)) {
+        $strategy = 'hybrid';
+    }
+
+    $allowedTriggers = ['down', 'downloss', 'downlatency', 'downlosslatency'];
+    $trigger = (string)($payload['trigger'] ?? 'downlosslatency');
+    if (!in_array($trigger, $allowedTriggers, true)) {
+        $trigger = 'downlosslatency';
+    }
+
+    $slaProfile = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($payload['sla_profile'] ?? 'overlay_vpn'));
+    $descr = trim((string)($payload['descr'] ?? "Zona SD-WAN ({$zoneType})"));
+
+    $rawMembers = is_array($payload['members'] ?? null) ? $payload['members'] : [];
+    $members = [];
+    $gwGroupItems = [];
+    $weightUpdates = [];
+
+    foreach ($rawMembers as $m) {
+        if (!is_array($m)) {
+            continue;
+        }
+        $gwName = trim((string)($m['gateway'] ?? ''));
+        $tier = trim((string)($m['tier'] ?? 'never'));
+        $weight = max(1, min(30, (int)($m['weight'] ?? 1)));
+
+        if ($gwName === '' || $tier === 'never' || $tier === '') {
+            continue;
+        }
+        if (!ctype_digit($tier) || (int)$tier < 1 || (int)$tier > 5) {
+            continue;
+        }
+
+        if ($strategy === 'load_balance') {
+            $tier = '1';
+        }
+
+        $members[] = [
+            'gateway' => $gwName,
+            'tier' => (int)$tier,
+            'weight' => $weight,
+        ];
+        $gwGroupItems[] = "{$gwName}|{$tier}";
+        $weightUpdates[$gwName] = $weight;
+    }
+
+    if (empty($members)) {
+        return ['ok' => false, 'error' => 'Selecione ao menos um gateway/túnel com Tier válido (1-5) para compor a Zona SD-WAN.'];
+    }
+
+    // 1. Atualiza pesos em gateways/gateway_item se algum mudou
+    $gwItems = adfm_cfg_get('gateways/gateway_item', []);
+    $weightsChanged = false;
+    if (is_array($gwItems)) {
+        foreach ($gwItems as $idx => $gw) {
+            if (!is_array($gw)) {
+                continue;
+            }
+            $gName = (string)($gw['name'] ?? '');
+            if (isset($weightUpdates[$gName])) {
+                $newW = (string)$weightUpdates[$gName];
+                if ((string)($gw['weight'] ?? '1') !== $newW) {
+                    $gwItems[$idx]['weight'] = $newW;
+                    $weightsChanged = true;
+                }
+            }
+        }
+        if ($weightsChanged) {
+            adfm_cfg_set('gateways/gateway_item', array_values($gwItems));
+        }
+    }
+
+    // 2. Sincroniza Gateway Group nativo de mesmo nome (sem alterar regras de firewall!)
+    $groups = adfm_cfg_get('gateways/gateway_group', []);
+    if (!is_array($groups)) {
+        $groups = [];
+    }
+    $groupEntry = [
+        'name' => $name,
+        'item' => array_values($gwGroupItems),
+        'trigger' => $trigger,
+        'descr' => $descr,
+    ];
+    $groupUpdated = false;
+    foreach ($groups as $idx => $existing) {
+        if (is_array($existing) && (($existing['name'] ?? '') === $name)) {
+            $groups[$idx] = $groupEntry;
+            $groupUpdated = true;
+            break;
+        }
+    }
+    if (!$groupUpdated) {
+        $groups[] = $groupEntry;
+    }
+    adfm_cfg_set('gateways/gateway_group', array_values($groups));
+
+    // 3. Salva metadados da Zona SD-WAN
+    $zones = adfm_sdwan_get_zones();
+    $zoneEntry = [
+        'name' => $name,
+        'zone_type' => $zoneType,
+        'strategy' => $strategy,
+        'trigger' => $trigger,
+        'sla_profile' => $slaProfile !== '' ? $slaProfile : 'overlay_vpn',
+        'descr' => $descr,
+        'members' => $members,
+        'updated_at' => gmdate('c'),
+    ];
+    $zoneUpdated = false;
+    foreach ($zones as $idx => $z) {
+        if (($z['name'] ?? '') === $name) {
+            $zones[$idx] = $zoneEntry;
+            $zoneUpdated = true;
+            break;
+        }
+    }
+    if (!$zoneUpdated) {
+        $zones[] = $zoneEntry;
+    }
+    adfm_cfg_set(ADFM_SDWAN_CONFIG_PATH . '/zones', array_values($zones));
+
+    if (function_exists('write_config')) {
+        write_config("ADFM SD-WAN: zona '{$name}' salva ({$strategy}, " . count($members) . " membro(s)).");
+    }
+    if ($weightsChanged && function_exists('setup_gateways_monitor')) {
+        setup_gateways_monitor();
+    }
+    if (function_exists('filter_configure')) {
+        filter_configure();
+    }
+
+    return ['ok' => true, 'zone' => $zoneEntry, 'updated' => $zoneUpdated];
+}
+
+function adfm_sdwan_delete_zone(string $name, bool $deleteGatewayGroup = false): array
+{
+    $name = trim($name);
+    if ($name === '') {
+        return ['ok' => false, 'error' => 'Nome da zona é obrigatório.'];
+    }
+
+    if ($deleteGatewayGroup) {
+        $rules = adfm_cfg_get('filter/rule', []);
+        if (is_array($rules)) {
+            foreach ($rules as $rule) {
+                if (is_array($rule) && (($rule['gateway'] ?? '') === $name)) {
+                    return [
+                        'ok' => false,
+                        'error' => "Não é possível remover o Gateway Group '{$name}' pois existem regras de firewall referenciando-o.",
+                        'in_use' => true,
+                    ];
+                }
+            }
+        }
+        $groups = adfm_cfg_get('gateways/gateway_group', []);
+        if (is_array($groups)) {
+            $filteredGroups = array_values(array_filter($groups, fn($g) => !(is_array($g) && (($g['name'] ?? '') === $name))));
+            adfm_cfg_set('gateways/gateway_group', $filteredGroups);
+        }
+    }
+
+    $zones = adfm_sdwan_get_zones();
+    $filteredZones = array_values(array_filter($zones, fn($z) => ($z['name'] ?? '') !== $name));
+    if (count($filteredZones) === count($zones)) {
+        return ['ok' => false, 'error' => "Zona '{$name}' não encontrada."];
+    }
+
+    adfm_cfg_set(ADFM_SDWAN_CONFIG_PATH . '/zones', $filteredZones);
+    if (function_exists('write_config')) {
+        write_config("ADFM SD-WAN: zona '{$name}' removida.");
+    }
+    if ($deleteGatewayGroup && function_exists('filter_configure')) {
+        filter_configure();
+    }
+
+    return ['ok' => true, 'deleted' => $name, 'deleted_gateway_group' => $deleteGatewayGroup];
+}
+
+function adfm_sdwan_list_static_routes(): array
+{
+    $routes = adfm_cfg_get('staticroutes/route', []);
+    if (!is_array($routes)) {
+        return [];
+    }
+    $out = [];
+    foreach ($routes as $r) {
+        if (!is_array($r)) {
+            continue;
+        }
+        $out[] = [
+            'network' => (string)($r['network'] ?? ''),
+            'gateway' => (string)($r['gateway'] ?? ''),
+            'descr' => (string)($r['descr'] ?? ''),
+            'disabled' => isset($r['disabled']),
+        ];
+    }
+    return $out;
+}
+
 function adfm_sdwan_collect_metrics(?string $profileId = null): array
 {
     adfm_sdwan_load_gwlb();
@@ -322,6 +754,7 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
     $activeProfile = adfm_sdwan_get_active_profile($profileId);
 
     $gateways = [];
+    $gwByName = [];
     $summary = [
         'total_gateways' => 0,
         'ok' => 0,
@@ -330,6 +763,10 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
         'offline' => 0,
         'avg_health_score' => 0,
         'total_groups' => is_array($groupsRaw) ? count($groupsRaw) : 0,
+        'total_zones' => 0,
+        'vpn_gateways' => 0,
+        'mpls_gateways' => 0,
+        'wan_gateways' => 0,
     ];
 
     $scoreSum = 0;
@@ -349,8 +786,17 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
             $substatus = (string)($st['substatus'] ?? '');
 
             $eval = adfm_sdwan_evaluate_sla($delayMs, $jitterMs, $lossPct, $rawStatus, $activeProfile);
+            $linkClass = adfm_sdwan_classify_link($gw);
 
             $summary['total_gateways']++;
+            if ($linkClass['is_vpn']) {
+                $summary['vpn_gateways']++;
+            } elseif ($linkClass['link_type'] === 'mpls') {
+                $summary['mpls_gateways']++;
+            } else {
+                $summary['wan_gateways']++;
+            }
+
             $scoreSum += $eval['score'];
             switch ($eval['sla_status']) {
                 case 'OK':
@@ -367,7 +813,7 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
                     break;
             }
 
-            $gateways[] = [
+            $gwEntry = [
                 'name' => $name,
                 'friendly_interface' => (string)($gw['friendlyiface'] ?? $gw['interface'] ?? ''),
                 'interface' => (string)($gw['interface'] ?? ''),
@@ -379,6 +825,9 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
                 'default' => isset($gw['defaultgw']) && (bool)$gw['defaultgw'],
                 'disabled' => isset($gw['disabled']) && (bool)$gw['disabled'],
                 'monitor_disabled' => isset($gw['monitor_disable']) && (bool)$gw['monitor_disable'],
+                'link_type' => $linkClass['link_type'],
+                'link_label' => $linkClass['link_label'],
+                'is_vpn' => $linkClass['is_vpn'],
                 'delay_ms' => $delayMs,
                 'jitter_ms' => $jitterMs,
                 'loss_pct' => $lossPct,
@@ -396,6 +845,8 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
                     'loss_interval' => $gw['loss_interval'] ?? '',
                 ],
             ];
+            $gateways[] = $gwEntry;
+            $gwByName[$name] = $gwEntry;
         }
     }
 
@@ -419,6 +870,72 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
         }
     }
 
+    // Enriquecer Zonas SD-WAN com saúde em tempo real
+    $zonesRaw = adfm_sdwan_get_zones();
+    $zones = [];
+    foreach ($zonesRaw as $zone) {
+        $counts = ['ok' => 0, 'degraded' => 0, 'violated' => 0, 'offline' => 0];
+        $tier1Active = 0;
+        $enrichedMembers = [];
+
+        foreach (($zone['members'] ?? []) as $m) {
+            $gName = (string)($m['gateway'] ?? '');
+            $info = $gwByName[$gName] ?? null;
+            $slaStatus = $info ? $info['sla_status'] : 'Offline';
+            switch ($slaStatus) {
+                case 'OK':
+                    $counts['ok']++;
+                    if ((int)($m['tier'] ?? 1) === 1) {
+                        $tier1Active++;
+                    }
+                    break;
+                case 'Degradado':
+                    $counts['degraded']++;
+                    if ((int)($m['tier'] ?? 1) === 1) {
+                        $tier1Active++;
+                    }
+                    break;
+                case 'Violado':
+                    $counts['violated']++;
+                    break;
+                default:
+                    $counts['offline']++;
+                    break;
+            }
+            $enrichedMembers[] = [
+                'gateway' => $gName,
+                'tier' => (int)($m['tier'] ?? 1),
+                'weight' => (int)($m['weight'] ?? 1),
+                'link_label' => $info['link_label'] ?? 'Link',
+                'is_vpn' => (bool)($info['is_vpn'] ?? false),
+                'sla_status' => $slaStatus,
+            ];
+        }
+
+        $totalMembers = count($enrichedMembers);
+        if ($totalMembers > 0 && ($counts['ok'] === $totalMembers)) {
+            $zoneStatus = 'Saudável';
+        } elseif ($counts['ok'] + $counts['degraded'] > 0) {
+            $zoneStatus = 'Degradada';
+        } else {
+            $zoneStatus = 'Crítica';
+        }
+
+        $zones[] = [
+            'name' => (string)$zone['name'],
+            'zone_type' => (string)($zone['zone_type'] ?? 'hybrid'),
+            'strategy' => (string)($zone['strategy'] ?? 'hybrid'),
+            'trigger' => (string)($zone['trigger'] ?? 'downlosslatency'),
+            'sla_profile' => (string)($zone['sla_profile'] ?? 'overlay_vpn'),
+            'descr' => (string)($zone['descr'] ?? ''),
+            'zone_status' => $zoneStatus,
+            'tier1_active' => $tier1Active,
+            'counts' => $counts,
+            'members' => $enrichedMembers,
+        ];
+    }
+    $summary['total_zones'] = count($zones);
+
     return [
         'module' => 'adfm-sdwan',
         'version' => ADFM_SDWAN_VERSION,
@@ -428,6 +945,7 @@ function adfm_sdwan_collect_metrics(?string $profileId = null): array
         'summary' => $summary,
         'gateways' => $gateways,
         'gateway_groups' => $groups,
+        'zones' => $zones,
     ];
 }
 
