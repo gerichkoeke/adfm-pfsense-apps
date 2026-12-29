@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste repositório são documentadas neste arquivo, seguindo [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-29
+
+### Redesign Estilo FortiOS 7.4 (Sidebar Fixa + Cards Planos)
+- `ADFM-NextGen-Light.css` e `ADFM-NextGen-Dark.css` redesenhados via CSS puro para transformar `#topmenu` em **sidebar vertical fixa cinza-carvão à esquerda (`224px`)** com submenus acordeão embutidos e destaque azul FortiOS (`#2374bc` / `#2b82d4`) em desktop (`>= 992px`).
+- Barra superior fina (`header.header`, `46px`) estendida de ponta a ponta sobre o conteúdo principal, com breadcrumb limpo e botões `+`/`?` discretos.
+- Cards `.panel` planos com bordas finas (`border-radius: 3px`, sem sombra pesada), alinhamento do `.footer` (`left: 224px`) e retorno automático ao navbar colapsável em telas `<= 991px`.
+- Tela de login preservada no `/css/login.css` nativo para manter zero alterações no núcleo do pfSense e rollback 100% limpo.
+
 ## [1.0.1] - 2026-12-29
 
 ### Corrigido e Aprimorado (Temas NextGen Dark / Light no pfSense 2.9.2)

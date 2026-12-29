@@ -1,5 +1,5 @@
 name: "pfSense-pkg-adfm-theme-nextgen"
-version: "1.0.1"
+version: "1.0.2"
 origin: "www/pfSense-pkg-adfm-theme-nextgen"
 comment: "ADFM NextGen visual themes (Dark & Light) for pfSense"
 desc: "Sophos/Fortinet-inspired responsive Dark and Light CSS themes using pfSense native theme auto-discovery without modifying core files."

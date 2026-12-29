@@ -99,7 +99,7 @@ foreach ($cssFiles as $f) {
     check(str_contains($css, '@import url("/css/pfSense.css");') || str_contains($css, '@import url("/css/pfSense-dark.css");'), "CSS importa base pfSense ({$rel})");
     check($open === $close && $open > 10, "CSS chaves balanceadas ({$rel})", "open={$open} close={$close}");
     check(str_contains($css, '@media (max-width: 991px)') && str_contains($css, '@media (max-width: 767px)'), "CSS responsivo ({$rel})");
-    foreach (['svg text', '.nav-tabs', '.header', '.widget-heading-icon', 'ul.context-links'] as $sel) {
+    foreach (['svg text', '.nav-tabs', '.header', '.widget-heading-icon', 'ul.context-links', '#topmenu', 'padding-left: 224px'] as $sel) {
         check(str_contains($css, $sel), "CSS cobre seletor crítico '{$sel}' ({$rel})");
     }
 }
@@ -311,7 +311,7 @@ check(count($themeMenusAfter) === 0, 'Menu Theme removido no unregister');
 /* =====================================================================
  * 6. Checksums SHA-256, extração limpa e validação dos pacotes .pkg
  * ===================================================================== */
-foreach ([$repoDir . '/releases/v1.0.1', $repoDir . '/releases/latest/download'] as $releasePath) {
+foreach ([$repoDir . '/releases/v1.0.2', $repoDir . '/releases/latest/download'] as $releasePath) {
     if (is_dir($releasePath)) {
         $out = [];
         $code = 0;
@@ -326,7 +326,7 @@ $latestDownload = $repoDir . '/releases/latest/download';
 if (is_dir($latestDownload)) {
     $tmpExtract = sys_get_temp_dir() . '/adfm-extract-' . bin2hex(random_bytes(4));
     mkdir($tmpExtract, 0755, true);
-    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.0.1.tar.gz';
+    $tarSuite = $latestDownload . '/pfSense-pkg-adfm-suite-1.0.2.tar.gz';
     $out = [];
     $code = 0;
     exec('tar -xzf ' . escapeshellarg($tarSuite) . ' -C ' . escapeshellarg($tmpExtract) . ' 2>&1', $out, $code);
